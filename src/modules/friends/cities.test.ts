@@ -48,6 +48,13 @@ describe('villes', () => {
     expect(matchCity(index, 'Atlantis')).toBeNull();
   });
 
+  it('tolère les fins de ligne Windows (checkout Git avec autocrlf)', () => {
+    const crlf = parseCities(FIXTURE.replace(/\n/g, '\r\n'));
+    expect(crlf.cities[1]?.timezone).toBe('Europe/Bucharest');
+    expect(crlf.cities[0]?.rank).toBe(0);
+    expect(searchCities(crlf, 'lyon')[0]?.timezone).toBe('Europe/Paris');
+  });
+
   it('noms de pays en français', () => {
     expect(countryName('RO')).toBe('Roumanie');
   });

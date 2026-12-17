@@ -29,7 +29,7 @@ export interface CityIndex {
 
 /** Lit le fichier texte (voir le format dans scripts/build-cities.mjs). */
 export function parseCities(text: string): CityIndex {
-  const [tzLine = '', regionLine = '', ...rows] = text.split('\n');
+  const [tzLine = '', regionLine = '', ...rows] = text.split(/\r?\n/);
   const timezones = tzLine.split('\t');
   const regions = regionLine.split('\t');
   const cities: City[] = [];
