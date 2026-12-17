@@ -8,6 +8,7 @@ Feuille de route complète (étapes 1 à 14) : [docs/roadmap.md](docs/roadmap.md
 
 - Appli personnelle : chaque personne a son propre compte et ses propres données. Aucun lien entre comptes (pas d'amis, pas de partage).
 - Compte : Supabase Auth (Google ou code à 6 chiffres par mail), connexion requise la première fois puis fonctionnement hors ligne. Chaque compte a son « espace » sur l'appareil (`src/core/auth/space.ts` : base SQLite, clé de chiffrement et préfixe localStorage dédiés ; le premier compte reprend les données existantes). Sans variables Supabase : « Mode local » sans compte.
+- Mail de connexion = lien + code. Modèles Supabase « Magic Link » et « Confirm signup » : bouton vers `{{ .RedirectTo }}/?token_hash={{ .TokenHash }}&type=email` (validé par `verifyOtp`, marche dans n'importe quel navigateur) et code `{{ .Token }}` (seul moyen dans l'appli iPhone installée, car le lien ouvre Safari).
 - L'utilisatrice est développeuse frontend : expliquer brièvement les choix d'architecture, pas les bases.
 - On avance module par module, une étape à la fois : ne coder QUE ce que l'étape demande, ne pas préparer les étapes suivantes à l'avance.
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,9 +8,19 @@ import { authConfigured, authErrorMessage, supabase } from './supabase';
 
 type Step = { kind: 'start' } | { kind: 'code'; email: string };
 
+/** Lien du mail : `<site>/?token_hash=…&type=email` (voir le modèle de mail dans CLAUDE.md). */
+function readEmailLink(): { tokenHash: string; type: 'email' | 'signup' | 'magiclink' } | null {
+  const params = new URLSearchParams(window.location.search);
+  const tokenHash = params.get('token_hash');
+  const type = params.get('type');
+  if (!tokenHash || (type !== 'email' && type !== 'signup' && type !== 'magiclink')) return null;
+  return { tokenHash, type };
+}
+
 /**
- * Connexion : Google, ou un code à 6 chiffres reçu par mail (pas de lien magique :
- * sur iPhone, un lien ouvrirait Safari et non l'appli installée).
+ * Connexion : Google, ou un mail contenant un lien ET un code à 6 chiffres. Sur iPhone, le
+ * lien s'ouvre dans Safari et pas dans l'appli installée : là, on tape le code.
+ * Le lien porte un token_hash (pas un ?code= PKCE) : il marche dans n'importe quel navigateur.
  */
 export function LoginScreen({ onLocal }: { onLocal: () => void }) {
   const theme = useTheme();
@@ -21,6 +31,23 @@ export function LoginScreen({ onLocal }: { onLocal: () => void }) {
   const [busy, setBusy] = useState<'google' | 'email' | 'code' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [linking, setLinking] = useState(() => authConfigured && readEmailLink() !== null);
+
+  // Arrivée par le lien du mail : on valide le jeton, AuthProvider prend la suite.
+  useEffect(() => {
+    const link = authConfigured ? readEmailLink() : null;
+    if (!link) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    supabase()
+      .auth.verifyOtp({ token_hash: link.tokenHash, type: link.type })
+      .then(({ error: e }) => {
+        if (e) throw e;
+      })
+      .catch((e: unknown) => {
+        setError(`${authErrorMessage(e)} Le lien a peut-être expiré : redemande un mail.`);
+        setLinking(false);
+      });
+  }, []);
 
   async function run(kind: NonNullable<typeof busy>, action: () => Promise<void>) {
     setBusy(kind);
@@ -52,12 +79,14 @@ export function LoginScreen({ onLocal }: { onLocal: () => void }) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new Error('Adresse mail invalide.');
       const { error: e } = await supabase().auth.signInWithOtp({
         email: address,
-        options: { shouldCreateUser: true },
+        options: { shouldCreateUser: true, emailRedirectTo: window.location.origin },
       });
       if (e) throw e;
       setStep({ kind: 'code', email: address });
       setCode('');
-      setInfo(`Code envoyé à ${address}.`);
+      setInfo(
+        `Mail envoyé à ${address}. Clique sur « Se connecter » dans le mail, ou tape ici le code qu’il contient (dans l’appli iPhone, c’est le code).`,
+      );
     });
 
   const verify = (email: string) =>
@@ -111,6 +140,11 @@ export function LoginScreen({ onLocal }: { onLocal: () => void }) {
             </Text>
             <Button label="Continuer sans compte" onPress={onLocal} />
           </>
+        ) : linking ? (
+          <>
+            <Text style={styles.cardTitle}>Connexion…</Text>
+            <Text style={styles.muted}>Vérification du lien reçu par mail.</Text>
+          </>
         ) : step.kind === 'start' ? (
           <>
             <Text style={styles.cardTitle}>Connexion</Text>
@@ -148,7 +182,7 @@ export function LoginScreen({ onLocal }: { onLocal: () => void }) {
               style={input}
             />
             <Button
-              label="Recevoir un code"
+              label="Recevoir un mail de connexion"
               variant="secondary"
               onPress={() => void sendCode()}
               loading={busy === 'email'}
@@ -157,7 +191,7 @@ export function LoginScreen({ onLocal }: { onLocal: () => void }) {
           </>
         ) : (
           <>
-            <Text style={styles.cardTitle}>Code reçu par mail</Text>
+            <Text style={styles.cardTitle}>Vérifie tes mails</Text>
             {info ? <Text style={styles.muted}>{info}</Text> : null}
             <TextInput
               value={code}
@@ -179,7 +213,7 @@ export function LoginScreen({ onLocal }: { onLocal: () => void }) {
             />
             <View style={styles.row}>
               <Button
-                label="Renvoyer le code"
+                label="Renvoyer le mail"
                 variant="ghost"
                 size="sm"
                 onPress={() => void sendCode(step.email)}
