@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Switch } from 'react-native';
+import { router } from 'expo-router';
 
 import { countAppliedMigrations, useDatabase } from '@/core/db';
+import { NotificationsCard } from '@/core/notifications';
 import { LOCK_DELAY_OPTIONS, useLock } from '@/core/security';
 import { Card, Icon, ListItem, Screen, useTheme } from '@/core/ui';
 import { getAppVersion } from '@/core/utils/appInfo';
@@ -70,13 +72,15 @@ export default function SettingsScreen() {
           : null}
       </Card>
 
+      <NotificationsCard />
+
       <Card title="À propos" flush>
         <ListItem title="Version" right={getAppVersion()} />
         <ListItem
           title="Migrations appliquées"
           right={migrations === null ? '…' : String(migrations)}
-          last
         />
+        <ListItem title="Outils de debug" onPress={() => router.push('/debug')} last />
       </Card>
     </Screen>
   );

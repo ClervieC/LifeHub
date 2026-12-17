@@ -4,7 +4,11 @@
   "installCommand": "npm ci",
   "buildCommand": "npx expo export --platform web",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/((?!.*\\.).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!api/|.*\\.).*)", "destination": "/index.html" }],
+  "crons": [
+    { "path": "/api/push-send?slot=morning", "schedule": "0 6 * * *" },
+    { "path": "/api/push-send?slot=afternoon", "schedule": "0 15 * * *" }
+  ],
   "headers": [
     {
       "source": "/sw.js",

@@ -25,10 +25,23 @@ Life Hub est un **site web installable (PWA)**, hébergé sur Vercel et ajouté 
 
 - **Pas d'appel SQLite synchrone** : uniquement l'API async (les appels sync exigent SharedArrayBuffer). Pas de `openDatabaseSync`, ni `useLiveQuery`, ni du migrateur Drizzle pour Expo.
 - **WebAuthn exige un tap** sur Safari : jamais d'appel Face ID automatique, toujours depuis un handler de geste.
-- **Notifications** : une PWA iOS ne peut pas programmer de notifications locales. Seul le Web Push (iOS 16.4+, appli ajoutée à l'écran d'accueil) existe, et il faut un serveur pour l'envoyer. À trancher avant l'étape 2 (rappels).
+- **Notifications** : voir la section « Notifications » ci-dessous (Web Push, 2 créneaux par jour).
 - **Stockage** : Safari peut purger les données d'un site peu utilisé ; l'appli installée sur l'écran d'accueil en est exemptée, et on demande `navigator.storage.persist()`. La sauvegarde chiffrée (étape 6) reste indispensable.
 - Icônes : `<Icon name="<Material Symbol>" />` (src/core/ui/Icon.tsx).
 - Mise en page : barre latérale au-delà de 768 px (`useLayout().isWide`), barre d'onglets en bas en dessous (avec la marge de la barre d'accueil iPhone), contenu centré avec une largeur max. Texte des champs ≥ 16 px (sinon iOS zoome).
+
+## Notifications : Web Push, 2 créneaux par jour
+
+Décision : **au plus 2 notifications par jour**, un rappel le **matin** (`morning`) et un en **fin d'après-midi** (`afternoon`). Pas de rappel à l'heure précise. Un rappel = un jour + un créneau, jamais une heure.
+
+- Une PWA iOS ne peut pas programmer de notification locale : on utilise le **Web Push** (iOS 16.4+, appli ouverte depuis l'écran d'accueil), même plomberie qu'AdventQuest : clés VAPID, `pushManager.subscribe`, `web-push` dans une fonction Vercel (`api/`), 2 crons Vercel quotidiens (compatibles avec le plan Hobby, précision à l'heure près).
+- **Vie privée** : le serveur ne voit jamais le contenu. L'appli regroupe les rappels par (jour, créneau), chiffre le texte en AES-GCM avec une clé générée dans le navigateur (non exportable, gardée dans IndexedDB) et n'envoie que `{ jour, créneau, blob chiffré }`. Le service worker déchiffre au moment d'afficher.
+- **Planification / annulation** : l'appli recalcule les rappels des prochains jours et **remplace** tout ce qu'elle avait envoyé (idempotent). Pas d'annulation unitaire côté serveur.
+- Stockage côté serveur : tables `push_devices` et `push_digests` dans Supabase (migration dans `supabase/migrations/`), accès uniquement via la clé secrète depuis les fonctions Vercel (RLS sans politique).
+- L'appareil s'enregistre une fois avec un code d'inscription (variable `LIFEHUB_ENROLL_CODE`) et reçoit un jeton d'appareil pour ses envois suivants.
+- Horaires des crons (UTC, dans `vercel.json`) : matin `0 6 * * *`, fin d'après-midi `0 15 * * *` ; fuseau du « jour » côté serveur (`LIFEHUB_TZ`, défaut `Europe/Bucharest`).
+- Variables d'environnement Vercel : `EXPO_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:…`), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `CRON_SECRET`, `LIFEHUB_ENROLL_CODE`, `LIFEHUB_TZ`. Clés VAPID : `node scripts/generate-vapid.mjs`. Jamais de secret dans le dépôt.
+- Après toute modification d'événements ou de rappels, appeler `scheduleSync(db)` (`src/core/notifications`).
 
 ## Dépendances : npm public uniquement
 
@@ -41,6 +54,7 @@ Life Hub est un **site web installable (PWA)**, hébergé sur Vercel et ajouté 
 - `npm start` puis `w` : dev dans le navigateur (le service worker est désactivé sur localhost).
 - `npx expo export --platform web` : build de prod dans `dist/` (ce que fait Vercel).
 - `npm run typecheck`, `npm run lint`, `npm run format`.
+- `npm test` : tests Vitest (logique + SQLite réelle via `node:sqlite`, helper `src/core/db/testing.ts`).
 - `npm run db:generate` : génère une migration Drizzle après une modification de `src/core/db/schema.ts`.
 
 ## Organisation
@@ -49,6 +63,11 @@ Life Hub est un **site web installable (PWA)**, hébergé sur Vercel et ajouté 
 - `src/core/ui` : tokens de thème, composants de base, `Icon`, `useLayout`. `src/core/navigation/tabs.ts` : définition des onglets.
 - `src/core/db` : ouverture async (`openDb`), exécuteur de migrations maison (`migrator.ts`, table `_migrations`), `DbProvider` + `useDatabase()`.
 - `src/core/security` : verrou WebAuthn (`webauthn.ts`, `LockProvider`, `useLock`).
+- `src/core/db/schema.ts` : modèle commun (person, place, event, reminder, document, tag, entity_tag, note), suppression douce `deleted_at`.
+- `src/core/dates` : dates « murales » locales + fuseau, récurrence RRULE (`rrule`, 29 février, fin de mois). `src/core/reminders` : rappels par créneau et regroupement.
+- `src/core/data` : CRUD générique (`entities.ts`), corbeille 30 jours (`trash.ts`), entités liées (`related.ts`).
+- `src/core/notifications` : clé de chiffrement de l'appareil, abonnement Web Push, synchronisation des créneaux. `api/` : fonctions Vercel. `supabase/migrations/` : tables push.
+- `src/app/debug.tsx` : écran de debug caché (Réglages › Outils de debug).
 - Migrations SQL générées par drizzle-kit dans `drizzle/`, importées comme chaînes via `babel-plugin-inline-import`.
 - Voir aussi [AGENTS.md](AGENTS.md) (consignes Expo génériques ; les parties natives / EAS ne s'appliquent pas ici).
 

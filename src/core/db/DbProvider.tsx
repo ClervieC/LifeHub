@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import migrations from '../../../drizzle/migrations';
+import { purgeTrash } from '../data/trash';
+import { scheduleSync } from '../notifications/sync';
 import { useTheme } from '../ui/theme';
 import { openDb, type DbHandle } from './client';
 import { runMigrations } from './migrator';
@@ -22,6 +24,10 @@ function initDatabase(): Promise<DbHandle> {
   initializing ??= (async () => {
     const handle = await openDb();
     await runMigrations(handle.sqlite, migrations);
+    // Tâches de démarrage, en arrière-plan : elles ne bloquent pas l'affichage.
+    void purgeTrash(handle.db)
+      .catch(() => 0)
+      .then(() => scheduleSync(handle.db));
     return handle;
   })().catch((error: unknown) => {
     initializing = null;
