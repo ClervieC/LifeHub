@@ -84,6 +84,15 @@ export function hashToken(token: string): string {
   return sha256(token).toString('hex');
 }
 
+/** Compte Supabase de l'appelant (en-tête « Authorization: Bearer <jeton d'accès> »). */
+export async function authenticateUser(request: Request): Promise<string> {
+  const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
+  if (!token) throw new HttpError(401, 'Connexion requise');
+  const { data, error } = await supabase().auth.getUser(token);
+  if (error || !data.user) throw new HttpError(401, 'Session invalide : reconnecte-toi.');
+  return data.user.id;
+}
+
 /** Vérifie { deviceId, token } envoyé par l'appareil. */
 export async function authenticateDevice(body: Record<string, unknown>): Promise<string> {
   const { deviceId, token } = body;

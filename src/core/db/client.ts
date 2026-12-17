@@ -1,8 +1,6 @@
 import { drizzle, type SqliteRemoteDatabase } from 'drizzle-orm/sqlite-proxy';
 import { openDatabaseAsync, type SQLiteBindValue, type SQLiteDatabase } from 'expo-sqlite';
 
-export const DATABASE_NAME = 'lifehub.db';
-
 export type Db = SqliteRemoteDatabase;
 
 export interface DbHandle {
@@ -42,10 +40,10 @@ export function isLockedError(error: unknown): boolean {
  * Au rechargement, la page précédente peut tenir le fichier SQLite (OPFS) encore
  * quelques centaines de ms : on réessaie pendant ~5 s avant d'abandonner.
  */
-async function openWithRetry(): Promise<SQLiteDatabase> {
+async function openWithRetry(name: string): Promise<SQLiteDatabase> {
   for (let attempt = 0; ; attempt++) {
     try {
-      const sqlite = await openDatabaseAsync(DATABASE_NAME, { enableChangeListener: true });
+      const sqlite = await openDatabaseAsync(name, { enableChangeListener: true });
       await sqlite.execAsync('PRAGMA foreign_keys = ON;');
       return sqlite;
     } catch (error) {
@@ -60,18 +58,24 @@ async function openWithRetry(): Promise<SQLiteDatabase> {
   }
 }
 
-let opening: Promise<DbHandle> | null = null;
+const opening = new Map<string, Promise<DbHandle>>();
 
-/** Ouvre la base une seule fois. Les appels suivants renvoient la même connexion. */
-export function openDb(): Promise<DbHandle> {
-  opening ??= (async () => {
-    const sqlite = await openWithRetry();
+/**
+ * Ouvre la base d'un compte (une par compte, voir src/core/auth/space.ts) une seule fois :
+ * les appels suivants renvoient la même connexion.
+ */
+export function openDb(name: string): Promise<DbHandle> {
+  const existing = opening.get(name);
+  if (existing) return existing;
+  const promise = (async () => {
+    const sqlite = await openWithRetry(name);
     // Demande au navigateur de ne pas évincer les données (Safari peut sinon les purger).
     void navigator.storage?.persist?.().catch(() => false);
     return { sqlite, db: createDrizzle(sqlite) };
   })().catch((error: unknown) => {
-    opening = null; // permet de réessayer
+    opening.delete(name); // permet de réessayer
     throw error;
   });
-  return opening;
+  opening.set(name, promise);
+  return promise;
 }

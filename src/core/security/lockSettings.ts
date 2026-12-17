@@ -1,3 +1,5 @@
+import { scopedKey } from '../auth/space';
+
 export interface LockSettings {
   enabled: boolean;
   /** Délai en arrière-plan avant reverrouillage, en ms. 0 = immédiat. */
@@ -22,12 +24,13 @@ export const DEFAULT_LOCK_SETTINGS: LockSettings = {
   userId: null,
 };
 
-const STORAGE_KEY = 'lifehub.lock';
+/** Réglages du verrou, propres au compte connecté. */
+const storageKey = () => scopedKey('lock');
 
 /** Lecture synchrone : on doit savoir avant le premier rendu s'il faut masquer l'appli. */
 export function readLockSettings(): LockSettings {
   try {
-    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
+    const raw = globalThis.localStorage?.getItem(storageKey());
     if (!raw) return DEFAULT_LOCK_SETTINGS;
     return parseLockSettings(JSON.parse(raw));
   } catch {
@@ -36,7 +39,7 @@ export function readLockSettings(): LockSettings {
 }
 
 export function writeLockSettings(settings: LockSettings): void {
-  globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(settings));
+  globalThis.localStorage?.setItem(storageKey(), JSON.stringify(settings));
 }
 
 /** Valide un objet lu depuis le stockage ; toute valeur invalide retombe sur le défaut. */

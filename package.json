@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/fraunces": "^0.4.3",
     "@supabase/supabase-js": "^2.120.1",
     "drizzle-orm": "^0.45.4",
     "expo": "~58.1.4",

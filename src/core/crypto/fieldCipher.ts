@@ -5,6 +5,7 @@
  * (clé maître dérivée d'une phrase de passe) de rechiffrer les anciennes valeurs.
  * En attendant, la clé est une clé AES-GCM de l'appareil, non exportable, dans IndexedDB.
  */
+import { activeSpace } from '../auth/space';
 import { decryptText, encryptText, getOrCreateKey } from './keyStore';
 
 const PREFIX = 'v1:';
@@ -28,10 +29,15 @@ export function isEncrypted(value: string): boolean {
   return value.startsWith(PREFIX);
 }
 
-let cipher: Promise<FieldCipher> | null = null;
+const ciphers = new Map<string, Promise<FieldCipher>>();
 
-/** Chiffreur des données de l'appli (clé de l'appareil). */
+/** Chiffreur des données du compte connecté (une clé par compte sur cet appareil). */
 export function getFieldCipher(): Promise<FieldCipher> {
-  cipher ??= getOrCreateKey('lifehub-keys', 'data-key').then(createFieldCipher);
+  const keyId = activeSpace().cipherKeyId;
+  let cipher = ciphers.get(keyId);
+  if (!cipher) {
+    cipher = getOrCreateKey('lifehub-keys', keyId).then(createFieldCipher);
+    ciphers.set(keyId, cipher);
+  }
   return cipher;
 }

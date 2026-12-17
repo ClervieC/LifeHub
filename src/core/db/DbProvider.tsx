@@ -17,12 +17,14 @@ export function useDatabase(): DbHandle {
   return handle;
 }
 
-let initializing: Promise<DbHandle> | null = null;
+const initializing = new Map<string, Promise<DbHandle>>();
 
-/** Ouverture + migrations, une seule fois même si l'effet est rejoué (StrictMode). */
-function initDatabase(): Promise<DbHandle> {
-  initializing ??= (async () => {
-    const handle = await openDb();
+/** Ouverture + migrations, une seule fois par base même si l'effet est rejoué (StrictMode). */
+function initDatabase(name: string): Promise<DbHandle> {
+  const existing = initializing.get(name);
+  if (existing) return existing;
+  const promise = (async () => {
+    const handle = await openDb(name);
     await runMigrations(handle.sqlite, migrations);
     // Tâches de démarrage, en arrière-plan : elles ne bloquent pas l'affichage.
     void purgeTrash(handle.db)
@@ -30,10 +32,11 @@ function initDatabase(): Promise<DbHandle> {
       .then(() => scheduleSync(handle.db));
     return handle;
   })().catch((error: unknown) => {
-    initializing = null;
+    initializing.delete(name);
     throw error;
   });
-  return initializing;
+  initializing.set(name, promise);
+  return promise;
 }
 
 type State =
@@ -41,14 +44,14 @@ type State =
   | { status: 'ready'; handle: DbHandle }
   | { status: 'error'; message: string };
 
-/** Ouvre la base, applique les migrations, puis rend l'appli. */
-export function DbProvider({ children }: { children: ReactNode }) {
+/** Ouvre la base du compte connecté, applique les migrations, puis rend l'appli. */
+export function DbProvider({ name, children }: { name: string; children: ReactNode }) {
   const theme = useTheme();
   const [state, setState] = useState<State>({ status: 'loading' });
 
   useEffect(() => {
     let cancelled = false;
-    initDatabase()
+    initDatabase(name)
       .then((handle) => {
         if (!cancelled) setState({ status: 'ready', handle });
       })
@@ -63,7 +66,7 @@ export function DbProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [name]);
 
   if (state.status === 'error') {
     return (

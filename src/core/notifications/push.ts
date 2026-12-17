@@ -3,6 +3,8 @@
  * - iPhone : seulement une fois l'appli ajoutée à l'écran d'accueil et ouverte depuis l'icône.
  * - En local (localhost) : pas de service worker, donc pas de push.
  */
+import { scopedKey } from '../auth/space';
+import { accessToken, authConfigured } from '../auth/supabase';
 import { deleteDeviceKey, getDeviceKey } from './deviceKey';
 
 export type PushState =
@@ -20,11 +22,12 @@ export interface PushCredentials {
   token: string;
 }
 
-const STORAGE_KEY = 'lifehub.push';
+/** Identifiants push du compte connecté. */
+const storageKey = () => scopedKey('push');
 
 export function readCredentials(): PushCredentials | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey());
     const value = raw ? (JSON.parse(raw) as Partial<PushCredentials>) : null;
     return value?.deviceId && value.token ? { deviceId: value.deviceId, token: value.token } : null;
   } catch {
@@ -33,8 +36,8 @@ export function readCredentials(): PushCredentials | null {
 }
 
 function writeCredentials(value: PushCredentials | null) {
-  if (value) localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-  else localStorage.removeItem(STORAGE_KEY);
+  if (value) localStorage.setItem(storageKey(), JSON.stringify(value));
+  else localStorage.removeItem(storageKey());
 }
 
 /** Clé VAPID (base64url) → octets attendus par pushManager.subscribe. */
@@ -75,10 +78,13 @@ export async function getPushState(): Promise<PushState> {
   return subscription && readCredentials() ? 'on' : 'off';
 }
 
-async function api<T>(path: string, body: unknown): Promise<T> {
+async function api<T>(path: string, body: unknown, token?: string): Promise<T> {
   const response = await fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify(body),
   });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
@@ -87,10 +93,12 @@ async function api<T>(path: string, body: unknown): Promise<T> {
 }
 
 /**
- * Active les notifications. À appeler depuis un tap (iOS exige un geste pour la permission).
- * `enrollCode` : code d'inscription défini côté serveur (LIFEHUB_ENROLL_CODE).
+ * Active les notifications pour le compte connecté. À appeler depuis un tap
+ * (iOS exige un geste pour la permission). Le serveur vérifie le compte avec le jeton Supabase.
  */
-export async function enablePush(enrollCode: string): Promise<void> {
+export async function enablePush(): Promise<void> {
+  if (!authConfigured) throw new Error('Les notifications demandent un compte (Supabase).');
+  const token = await accessToken();
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('Notifications refusées.');
   const reg = await registration();
@@ -104,10 +112,11 @@ export async function enablePush(enrollCode: string): Promise<void> {
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
     }));
 
-  const credentials = await api<PushCredentials>('/api/push-register', {
-    code: enrollCode,
-    subscription: subscription.toJSON(),
-  });
+  const credentials = await api<PushCredentials>(
+    '/api/push-register',
+    { subscription: subscription.toJSON() },
+    token,
+  );
   writeCredentials(credentials);
 }
 

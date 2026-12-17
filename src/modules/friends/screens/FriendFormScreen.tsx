@@ -163,11 +163,12 @@ export function FriendFormScreen({ id }: { id?: string }) {
     <Screen title={id ? 'Modifier' : 'Nouvel ami'} onBack={() => router.back()}>
       {!loaded ? null : (
         <>
-          <Card title="Identité">
+          <Card title="Identité" accent="coral">
             <View style={{ gap: theme.spacing.md }}>
               <View style={[styles.row, { gap: theme.spacing.md }]}>
                 <Avatar
                   uri={input.photoUri}
+                  colorKey={`${input.firstName} ${input.lastName}`.trim() || undefined}
                   initials={initials({
                     firstName: input.firstName || '?',
                     lastName: input.lastName,
@@ -233,7 +234,7 @@ export function FriendFormScreen({ id }: { id?: string }) {
             </View>
           </Card>
 
-          <Card title="Où">
+          <Card title="Où" accent="coral">
             <View style={{ gap: theme.spacing.md }}>
               <CityField value={input.city} onChange={(city) => set({ city })} />
               <TextField
@@ -249,11 +250,11 @@ export function FriendFormScreen({ id }: { id?: string }) {
             </View>
           </Card>
 
-          <Card title="Contacts">
+          <Card title="Contacts" accent="coral">
             <ContactsEditor value={input.contacts} onChange={(contacts) => set({ contacts })} />
           </Card>
 
-          <Card title="Notre histoire">
+          <Card title="Notre histoire" accent="coral">
             <View style={{ gap: theme.spacing.md }}>
               <View style={{ gap: theme.spacing.xs }}>
                 <TextField
@@ -310,7 +311,7 @@ export function FriendFormScreen({ id }: { id?: string }) {
             </View>
           </Card>
 
-          <Card title="Goûts" footer="Une entrée par ligne.">
+          <Card title="Goûts" accent="coral" footer="Une entrée par ligne.">
             <View style={{ gap: theme.spacing.md }}>
               {LIKE_KINDS.map((kind) => (
                 <TextField

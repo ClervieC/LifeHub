@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Switch } from 'react-native';
 import { router } from 'expo-router';
 
+import { authConfigured, useAuth } from '@/core/auth';
 import { countAppliedMigrations, useDatabase } from '@/core/db';
 import { NotificationsCard } from '@/core/notifications';
 import { LOCK_DELAY_OPTIONS, useLock } from '@/core/security';
-import { Card, Icon, ListItem, Screen, useTheme } from '@/core/ui';
+import { confirmAction } from '@/modules/friends/actions';
+import { Avatar, Card, Icon, ListItem, Screen, useTheme } from '@/core/ui';
 import { getAppVersion } from '@/core/utils/appInfo';
 
 export default function SettingsScreen() {
@@ -14,6 +16,14 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [lockError, setLockError] = useState<string | null>(null);
   const { sqlite } = useDatabase();
+  const { account, signOut } = useAuth();
+  const accountName = account.name ?? account.email ?? 'Mode local';
+  const accountInitials = accountName
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
   const [migrations, setMigrations] = useState<number | null>(null);
 
   useEffect(() => {
@@ -37,7 +47,34 @@ export default function SettingsScreen() {
 
   return (
     <Screen title="Réglages">
-      <Card title="Sécurité" flush footer={footer}>
+      <Card
+        title="Compte"
+        accent="coral"
+        flush
+        footer={
+          authConfigured
+            ? 'Tes données restent sur cet appareil, séparées de celles des autres comptes.'
+            : 'Supabase n’est pas configuré : pas de compte, données de ce navigateur.'
+        }
+      >
+        <ListItem
+          title={accountName}
+          subtitle={account.name && account.email ? account.email : undefined}
+          left={<Avatar initials={accountInitials || '?'} colorKey={account.id} size={40} />}
+        />
+        <ListItem
+          title="Se déconnecter"
+          destructive
+          last
+          onPress={() => {
+            if (confirmAction('Se déconnecter ? Tes données restent sur cet appareil.')) {
+              void signOut();
+            }
+          }}
+        />
+      </Card>
+
+      <Card title="Sécurité" accent="lavender" flush footer={footer}>
         <ListItem
           title="Verrouillage"
           last={!settings.enabled}
@@ -46,7 +83,7 @@ export default function SettingsScreen() {
               value={settings.enabled}
               disabled={busy || biometricAvailable !== true}
               onValueChange={(enabled) => void run(() => setEnabled(enabled))}
-              trackColor={{ true: theme.colors.primary }}
+              trackColor={{ false: theme.colors.border, true: theme.accents.lavender.strong }}
             />
           }
         />
@@ -76,6 +113,7 @@ export default function SettingsScreen() {
 
       <Card
         title="À propos"
+        accent="mint"
         flush
         footer="Villes : GeoNames (geonames.org), licence CC BY 4.0, embarquées dans l’appli."
       >

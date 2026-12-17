@@ -21,7 +21,7 @@ import {
 } from '../../../core/ui';
 import { confirmAction, copyText, openContactUrl } from '../actions';
 import { countryName } from '../cities';
-import { CONTACT_ICONS, CONTACT_LABELS, contactUrl } from '../contacts';
+import { CONTACT_ACCENTS, CONTACT_ICONS, CONTACT_LABELS, contactUrl } from '../contacts';
 import { useFocusData, useNow } from '../hooks';
 import { ageOn, daysUntilBirthday, displayName, formatBirthday, initials } from '../model';
 import { addNote, deleteFriend, getFriend } from '../queries';
@@ -30,6 +30,13 @@ import { localClock } from '../time';
 import { LIKE_LABELS } from './FriendFormScreen';
 
 const QUICK_TYPES = ['whatsapp', 'instagram', 'email', 'phone'] as const;
+
+const LIKE_ACCENTS = {
+  like: 'mint',
+  dislike: 'lavender',
+  allergy: 'coral',
+  gift: 'yellow',
+} as const;
 
 function formatDay(day: string): string {
   const [y, m, d] = day.slice(0, 10).split('-').map(Number) as [number, number, number];
@@ -132,7 +139,8 @@ export function FriendDetailScreen({ id }: { id: string }) {
         <Avatar
           uri={f.photoUri}
           initials={initials({ firstName: f.firstName, lastName: f.lastName })}
-          size={72}
+          colorKey={name}
+          size={76}
         />
         <View style={[styles.flex, { gap: 2 }]}>
           <Text style={[theme.typography.title, { color: theme.colors.text }]} numberOfLines={2}>
@@ -173,15 +181,27 @@ export function FriendDetailScreen({ id }: { id: string }) {
               style={({ pressed }) => [
                 styles.quickButton,
                 {
-                  backgroundColor: pressed ? theme.colors.surfaceAlt : theme.colors.surface,
-                  borderColor: q.preferred ? theme.colors.primary : theme.colors.border,
+                  backgroundColor: theme.accents[CONTACT_ACCENTS[q.type]].soft,
+                  opacity: pressed ? 0.75 : 1,
+                  borderColor: q.preferred
+                    ? theme.accents[CONTACT_ACCENTS[q.type]].strong
+                    : 'transparent',
                   borderRadius: theme.radius.md,
                   gap: 2,
                 },
               ]}
             >
-              <Icon name={CONTACT_ICONS[q.type]} size={22} color={theme.colors.primary} />
-              <Text style={[theme.typography.caption, { color: theme.colors.text }]}>
+              <Icon
+                name={CONTACT_ICONS[q.type]}
+                size={22}
+                color={theme.accents[CONTACT_ACCENTS[q.type]].strong}
+              />
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.accents[CONTACT_ACCENTS[q.type]].strong, fontWeight: '600' },
+                ]}
+              >
                 {q.type === 'phone' ? 'Appeler' : CONTACT_LABELS[q.type]}
               </Text>
             </Pressable>
@@ -190,7 +210,7 @@ export function FriendDetailScreen({ id }: { id: string }) {
       ) : null}
 
       {friend.contacts.length > 0 ? (
-        <Card title="Contacts" flush>
+        <Card title="Contacts" accent="coral" flush>
           {friend.contacts.map((c, i) => {
             const url = contactUrl(c.type, c.value);
             return (
@@ -238,14 +258,19 @@ export function FriendDetailScreen({ id }: { id: string }) {
       ) : null}
 
       {hasLikes ? (
-        <Card title="Goûts">
+        <Card title="Goûts" accent="coral">
           <View style={{ gap: theme.spacing.md }}>
             {LIKE_KINDS.filter((k) => f.likes[k].length > 0).map((k) => (
               <View key={k} style={{ gap: theme.spacing.xs }}>
                 <Text style={[theme.typography.caption, muted]}>{LIKE_LABELS[k]}</Text>
                 <View style={[styles.wrap, { gap: theme.spacing.xs }]}>
                   {f.likes[k].map((item) => (
-                    <Chip key={item} label={item} icon={k === 'allergy' ? 'warning' : undefined} />
+                    <Chip
+                      key={item}
+                      label={item}
+                      accent={LIKE_ACCENTS[k]}
+                      icon={k === 'allergy' ? 'warning' : undefined}
+                    />
                   ))}
                 </View>
               </View>
@@ -255,7 +280,7 @@ export function FriendDetailScreen({ id }: { id: string }) {
       ) : null}
 
       {about.length > 0 || f.tags.length > 0 ? (
-        <Card title="Notre histoire" flush>
+        <Card title="Notre histoire" accent="coral" flush>
           {about.map(([label, value], i) => (
             <ListItem
               key={label}
@@ -267,14 +292,14 @@ export function FriendDetailScreen({ id }: { id: string }) {
           {f.tags.length > 0 ? (
             <View style={[styles.wrap, { gap: theme.spacing.xs, padding: theme.spacing.md }]}>
               {f.tags.map((t) => (
-                <Chip key={t} label={`#${t}`} />
+                <Chip key={t} label={`#${t}`} accent="lavender" />
               ))}
             </View>
           ) : null}
         </Card>
       ) : null}
 
-      <Card title="Notes">
+      <Card title="Notes" accent="coral">
         <View style={{ gap: theme.spacing.sm }}>
           {friend.related.notes
             .slice()
@@ -301,7 +326,7 @@ export function FriendDetailScreen({ id }: { id: string }) {
       </Card>
 
       {events.length > 0 ? (
-        <Card title="Événements" flush>
+        <Card title="Événements" accent="coral" flush>
           {events.map(({ e, next }, i) => (
             <ListItem
               key={e.id}

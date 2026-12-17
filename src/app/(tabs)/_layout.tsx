@@ -47,7 +47,9 @@ export default function TabsLayout() {
           ]}
         >
           <Logo size={32} />
-          <Text style={[theme.typography.heading, { color: theme.colors.text }]}>Life Hub</Text>
+          <Text style={[theme.typography.heading, { color: theme.colors.text, fontSize: 21 }]}>
+            Life Hub
+          </Text>
         </View>
       ) : null}
       {TABS.map((tab) => (
@@ -79,7 +81,8 @@ interface TabButtonProps extends Omit<TabTriggerSlotProps, 'ref'> {
 
 function TabButton({ tab, wide, isFocused, ...props }: TabButtonProps) {
   const theme = useTheme();
-  const color = isFocused ? theme.colors.primary : theme.colors.textMuted;
+  const tint = theme.accents[tab.accent];
+  const color = isFocused ? tint.strong : theme.colors.textMuted;
 
   if (wide) {
     return (
@@ -91,7 +94,11 @@ function TabButton({ tab, wide, isFocused, ...props }: TabButtonProps) {
             gap: theme.spacing.sm,
             paddingHorizontal: theme.spacing.md,
             borderRadius: theme.radius.sm,
-            backgroundColor: isFocused || hovered ? theme.colors.surfaceAlt : 'transparent',
+            backgroundColor: isFocused
+              ? tint.soft
+              : hovered
+                ? theme.colors.surfaceAlt
+                : 'transparent',
           },
         ]}
       >
@@ -99,7 +106,7 @@ function TabButton({ tab, wide, isFocused, ...props }: TabButtonProps) {
         <Text
           style={[
             isFocused ? theme.typography.bodyStrong : theme.typography.body,
-            { color: isFocused ? theme.colors.text : theme.colors.textMuted },
+            { color: isFocused ? tint.strong : theme.colors.textMuted },
           ]}
         >
           {tab.label}
@@ -110,7 +117,17 @@ function TabButton({ tab, wide, isFocused, ...props }: TabButtonProps) {
 
   return (
     <Pressable {...props} style={[styles.bottomItem, { gap: 2 }]}>
-      <Icon name={tab.icon} size={22} color={color} />
+      <View
+        style={[
+          styles.pill,
+          {
+            borderRadius: theme.radius.full,
+            backgroundColor: isFocused ? tint.soft : 'transparent',
+          },
+        ]}
+      >
+        <Icon name={tab.icon} size={22} color={color} />
+      </View>
       <Text style={[theme.typography.overline, { color, textTransform: 'none' }]}>{tab.label}</Text>
     </Pressable>
   );
@@ -133,5 +150,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 6,
   },
-  bottomItem: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  bottomItem: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 50 },
+  pill: { paddingHorizontal: 16, paddingVertical: 3 },
 });

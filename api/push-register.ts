@@ -1,30 +1,27 @@
 /**
- * POST /api/push-register { code, subscription } → { deviceId, token }
- * Enregistre un appareil avec le code d'inscription (LIFEHUB_ENROLL_CODE).
- * Le jeton n'est stocké que haché.
+ * POST /api/push-register { subscription } → { deviceId, token }
+ * En-tête « Authorization: Bearer <jeton Supabase> » : l'appareil est rattaché au compte.
+ * Le jeton d'appareil renvoyé sert aux appels suivants ; il n'est stocké que haché.
  */
 import {
-  env,
+  authenticateUser,
   handler,
   hashToken,
-  HttpError,
   json,
   newToken,
   parseSubscription,
   readBody,
-  safeEqual,
   supabase,
 } from './_lib';
 
 export const POST = handler(async (request) => {
+  const userId = await authenticateUser(request);
   const body = await readBody(request);
-  if (typeof body.code !== 'string' || !safeEqual(body.code, env('LIFEHUB_ENROLL_CODE'))) {
-    throw new HttpError(403, "Code d'inscription incorrect");
-  }
   const subscription = parseSubscription(body.subscription);
   const token = newToken();
 
-  // Un même abonnement réenregistré remplace l'ancien appareil (et ses créneaux, en cascade).
+  // Un même abonnement réenregistré remplace l'ancien appareil (et ses créneaux, en cascade),
+  // y compris s'il appartenait à un autre compte sur ce même navigateur.
   const db = supabase();
   const removed = await db.from('push_devices').delete().eq('endpoint', subscription.endpoint);
   if (removed.error) throw removed.error;
@@ -32,6 +29,7 @@ export const POST = handler(async (request) => {
   const { data, error } = await db
     .from('push_devices')
     .insert({
+      user_id: userId,
       endpoint: subscription.endpoint,
       p256dh: subscription.keys.p256dh,
       auth: subscription.keys.auth,

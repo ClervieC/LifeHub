@@ -6,7 +6,8 @@ Feuille de route complète (étapes 1 à 14) : [docs/roadmap.md](docs/roadmap.md
 
 ## Contexte
 
-- Appli strictement personnelle : un seul utilisateur. Pas d'inscription, pas de multi-utilisateurs, pas de partage.
+- Appli personnelle : chaque personne a son propre compte et ses propres données. Aucun lien entre comptes (pas d'amis, pas de partage).
+- Compte : Supabase Auth (Google ou code à 6 chiffres par mail), connexion requise la première fois puis fonctionnement hors ligne. Chaque compte a son « espace » sur l'appareil (`src/core/auth/space.ts` : base SQLite, clé de chiffrement et préfixe localStorage dédiés ; le premier compte reprend les données existantes). Sans variables Supabase : « Mode local » sans compte.
 - L'utilisatrice est développeuse frontend : expliquer brièvement les choix d'architecture, pas les bases.
 - On avance module par module, une étape à la fois : ne coder QUE ce que l'étape demande, ne pas préparer les étapes suivantes à l'avance.
 
@@ -28,6 +29,7 @@ Life Hub est un **site web installable (PWA)**, hébergé sur Vercel et ajouté 
 - **Notifications** : voir la section « Notifications » ci-dessous (Web Push, 2 créneaux par jour).
 - **Stockage** : Safari peut purger les données d'un site peu utilisé ; l'appli installée sur l'écran d'accueil en est exemptée, et on demande `navigator.storage.persist()`. La sauvegarde chiffrée (étape 6) reste indispensable.
 - Icônes : `<Icon name="<Material Symbol>" />` (src/core/ui/Icon.tsx).
+- Thème « Carnet » (couleurs du logo, `src/core/ui/theme/tokens.ts`) : `theme.accents` (coral, peach, yellow, mint, lavender…), une couleur par module (`MODULE_ACCENTS`), titres en Fraunces (`@expo-google-fonts/fraunces`). Les composants Card, Chip, EmptyState, Avatar acceptent un `accent`.
 - **Pas d'accès aux contacts du téléphone** (expo-contacts est natif, Safari iOS ne les expose pas) : import de fichiers vCard (.vcf), plus l'API Contact Picker là où elle existe (Chrome Android).
 - **Aucun service tiers de géocodage** : villes GeoNames (> 15 000 hab., CC BY 4.0) embarquées dans `public/data/cities-v1.txt`, générées par `scripts/build-cities.mjs`. Changer de format = nouveau nom de fichier (cache du service worker).
 - Fichiers et photos : `src/core/utils/files.ts` (sélecteur depuis un tap, photo réduite à 256 px stockée en data URL dans la base).
@@ -41,9 +43,9 @@ Décision : **au plus 2 notifications par jour**, un rappel le **matin** (`morni
 - **Vie privée** : le serveur ne voit jamais le contenu. L'appli regroupe les rappels par (jour, créneau), chiffre le texte en AES-GCM avec une clé générée dans le navigateur (non exportable, gardée dans IndexedDB) et n'envoie que `{ jour, créneau, blob chiffré }`. Le service worker déchiffre au moment d'afficher.
 - **Planification / annulation** : l'appli recalcule les rappels des prochains jours et **remplace** tout ce qu'elle avait envoyé (idempotent). Pas d'annulation unitaire côté serveur.
 - Stockage côté serveur : tables `push_devices` et `push_digests` dans Supabase (migration dans `supabase/migrations/`), accès uniquement via la clé secrète depuis les fonctions Vercel (RLS sans politique).
-- L'appareil s'enregistre une fois avec un code d'inscription (variable `LIFEHUB_ENROLL_CODE`) et reçoit un jeton d'appareil pour ses envois suivants.
+- L'appareil s'enregistre avec le jeton Supabase du compte connecté (`Authorization: Bearer`, colonne `push_devices.user_id`) et reçoit un jeton d'appareil pour ses envois suivants.
 - Horaires des crons (UTC, dans `vercel.json`) : matin `0 6 * * *`, fin d'après-midi `0 15 * * *` ; fuseau du « jour » côté serveur (`LIFEHUB_TZ`, défaut `Europe/Bucharest`).
-- Variables d'environnement Vercel : `EXPO_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:…`), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `CRON_SECRET`, `LIFEHUB_ENROLL_CODE`, `LIFEHUB_TZ`. Clés VAPID : `node scripts/generate-vapid.mjs`. Jamais de secret dans le dépôt.
+- Variables d'environnement Vercel : `EXPO_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:…`), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `CRON_SECRET`, `LIFEHUB_TZ`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Clés VAPID : `node scripts/generate-vapid.mjs`. Jamais de secret dans le dépôt.
 - Après toute modification d'événements ou de rappels, appeler `scheduleSync(db)` (`src/core/notifications`).
 
 ## Dépendances : npm public uniquement
@@ -65,6 +67,7 @@ Décision : **au plus 2 notifications par jour**, un rappel le **matin** (`morni
 - `public/` : `index.html` (meta iOS/PWA, enregistrement du service worker), `manifest.webmanifest`, `sw.js`, icônes.
 - `src/core/ui` : tokens de thème, composants de base, `Icon`, `useLayout`. `src/core/navigation/tabs.ts` : définition des onglets.
 - `src/core/db` : ouverture async (`openDb`), exécuteur de migrations maison (`migrator.ts`, table `_migrations`), `DbProvider` + `useDatabase()`.
+- `src/core/auth` : comptes (Supabase Auth), espaces par compte, écran de connexion.
 - `src/core/security` : verrou WebAuthn (`webauthn.ts`, `LockProvider`, `useLock`).
 - `src/core/db/schema.ts` : modèle commun (person, place, event, reminder, document, tag, entity_tag, note), suppression douce `deleted_at`.
 - `src/core/dates` : dates « murales » locales + fuseau, récurrence RRULE (`rrule`, 29 février, fin de mois). `src/core/reminders` : rappels par créneau et regroupement.

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Switch, View } from 'react-native';
+import { Switch } from 'react-native';
 
 import { useDatabase } from '../db/DbProvider';
-import { Button, Card, ListItem, TextField, useTheme } from '../ui';
+import { Card, ListItem, useTheme } from '../ui';
 import { disablePush, enablePush, getPushState, type PushState } from './push';
 import { syncNotifications } from './sync';
 
@@ -22,8 +22,6 @@ export function NotificationsCard() {
   const theme = useTheme();
   const { db } = useDatabase();
   const [state, setState] = useState<PushState | null>(null);
-  const [code, setCode] = useState('');
-  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -46,12 +44,9 @@ export function NotificationsCard() {
     }
   }
 
-  // Appelé depuis le tap : iOS exige un geste pour demander la permission.
   const enable = () =>
     run(async () => {
-      await enablePush(code.trim());
-      setAsking(false);
-      setCode('');
+      await enablePush();
       const stored = await syncNotifications(db);
       return `Notifications activées (${stored ?? 0} créneau(x) programmé(s)).`;
     });
@@ -59,37 +54,29 @@ export function NotificationsCard() {
   const canToggle = state === 'on' || state === 'off';
 
   return (
-    <Card title="Notifications" flush footer={message ?? (state ? STATE_TEXT[state] : undefined)}>
+    <Card
+      title="Notifications"
+      accent="yellow"
+      flush
+      footer={message ?? (state ? STATE_TEXT[state] : undefined)}
+    >
       <ListItem
         title="Rappels"
-        last={!asking}
+        last
         right={
           <Switch
-            value={state === 'on' || asking}
+            value={state === 'on'}
             disabled={busy || !canToggle}
-            onValueChange={(on) => {
-              if (on) setAsking(true);
-              else if (asking) setAsking(false);
-              else void run(async () => (await disablePush(), 'Notifications désactivées.'));
-            }}
-            trackColor={{ true: theme.colors.primary }}
+            // Depuis le tap : iOS exige un geste pour demander la permission.
+            onValueChange={(on) =>
+              void (on
+                ? enable()
+                : run(async () => (await disablePush(), 'Notifications désactivées.')))
+            }
+            trackColor={{ false: theme.colors.border, true: theme.accents.yellow.strong }}
           />
         }
       />
-      {asking ? (
-        <View style={{ padding: theme.spacing.md, gap: theme.spacing.sm }}>
-          <TextField
-            label="Code d’inscription"
-            value={code}
-            onChangeText={setCode}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            hint="Le code défini dans LIFEHUB_ENROLL_CODE sur Vercel."
-          />
-          <Button label="Activer" onPress={enable} loading={busy} disabled={!code.trim()} />
-        </View>
-      ) : null}
     </Card>
   );
 }

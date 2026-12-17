@@ -2,6 +2,7 @@
  * Moyens de contact : libellés, icônes et liens d'action rapide (WhatsApp, Instagram, mail…).
  */
 import type { IconName } from '../../core/ui/Icon';
+import type { AccentName } from '../../core/ui/theme/tokens';
 import type { ContactType } from './schema';
 
 export const CONTACT_LABELS: Record<ContactType, string> = {
@@ -20,6 +21,16 @@ export const CONTACT_ICONS: Record<ContactType, IconName> = {
   phone: 'call',
   discord: 'forum',
   other: 'link',
+};
+
+/** Couleur des boutons d'action rapide. */
+export const CONTACT_ACCENTS: Record<ContactType, AccentName> = {
+  whatsapp: 'mint',
+  instagram: 'coral',
+  email: 'lavender',
+  phone: 'yellow',
+  discord: 'lavender',
+  other: 'peach',
 };
 
 export const CONTACT_PLACEHOLDERS: Record<ContactType, string> = {

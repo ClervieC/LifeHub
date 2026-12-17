@@ -31,6 +31,8 @@ import { localClock } from '../time';
 
 type Facet = 'group' | 'country' | 'tag';
 
+const FACET_ACCENTS = { group: 'coral', country: 'mint', tag: 'lavender' } as const;
+
 export function FriendsListScreen() {
   const theme = useTheme();
   const { db } = useDatabase();
@@ -80,6 +82,7 @@ export function FriendsListScreen() {
       <Screen title="Amis" actions={actions}>
         <EmptyState
           icon="group"
+          accent="coral"
           title="Aucun ami pour l’instant"
           message="Ajoute une fiche, ou importe des contacts depuis un fichier .vcf."
           action={{ label: 'Ajouter un ami', onPress: () => router.push('/friends/new') }}
@@ -100,6 +103,7 @@ export function FriendsListScreen() {
             key={v}
             label={label(v)}
             selected={filters[facet] === v}
+            accent={FACET_ACCENTS[facet]}
             onPress={() => toggle(facet, v)}
           />
         ))}
@@ -122,7 +126,7 @@ export function FriendsListScreen() {
       {error ? <Text style={{ color: theme.colors.danger }}>{error}</Text> : null}
 
       {friends ? (
-        <Card flush title={`${visible.length} ami${visible.length > 1 ? 's' : ''}`}>
+        <Card flush accent="coral" title={`${visible.length} ami${visible.length > 1 ? 's' : ''}`}>
           {visible.length === 0 ? <ListItem title="Personne ne correspond." last /> : null}
           {visible.map((f, i) => (
             <FriendRow
@@ -171,7 +175,14 @@ function FriendRow({
     <ListItem
       title={displayName(friend)}
       subtitle={subtitle || undefined}
-      left={<Avatar uri={friend.photoUri} initials={initials(friend)} size={36} />}
+      left={
+        <Avatar
+          uri={friend.photoUri}
+          initials={initials(friend)}
+          colorKey={displayName(friend)}
+          size={38}
+        />
+      }
       onPress={() => router.push({ pathname: '/friends/[id]', params: { id: friend.id } })}
       last={last}
     />
