@@ -8,9 +8,10 @@
  * Aucune donnée perso ne passe ici : la base SQLite vit dans le stockage du
  * navigateur (OPFS), pas dans le cache HTTP.
  */
-const CACHE = 'lifehub-v3';
+const CACHE = 'lifehub-v4';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/apple-touch-icon.png', '/logo.svg'];
-const STATIC = /^\/(_expo\/static|assets)\/|\.(?:js|wasm|ttf|otf|woff2?|png|svg|ico)$/;
+// /data/ : liste des villes (nom versionné, cities-v1.txt), pour l'autocomplétion hors ligne.
+const STATIC = /^\/(_expo\/static|assets|data)\/|\.(?:js|wasm|ttf|otf|woff2?|png|svg|ico)$/;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_SHELL)));

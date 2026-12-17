@@ -74,7 +74,11 @@ export default function SettingsScreen() {
 
       <NotificationsCard />
 
-      <Card title="À propos" flush>
+      <Card
+        title="À propos"
+        flush
+        footer="Villes : GeoNames (geonames.org), licence CC BY 4.0, embarquées dans l’appli."
+      >
         <ListItem title="Version" right={getAppVersion()} />
         <ListItem
           title="Migrations appliquées"

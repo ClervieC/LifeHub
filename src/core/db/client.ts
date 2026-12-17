@@ -32,13 +32,40 @@ function createDrizzle(sqlite: SQLiteDatabase): Db {
   });
 }
 
+/** Fichier OPFS encore verrouillé (autre onglet, ou page précédente pas encore fermée). */
+export function isLockedError(error: unknown): boolean {
+  const message = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+  return /Access Handle|NoModificationAllowed|database is locked/i.test(message);
+}
+
+/**
+ * Au rechargement, la page précédente peut tenir le fichier SQLite (OPFS) encore
+ * quelques centaines de ms : on réessaie pendant ~5 s avant d'abandonner.
+ */
+async function openWithRetry(): Promise<SQLiteDatabase> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const sqlite = await openDatabaseAsync(DATABASE_NAME, { enableChangeListener: true });
+      await sqlite.execAsync('PRAGMA foreign_keys = ON;');
+      return sqlite;
+    } catch (error) {
+      if (!isLockedError(error)) throw error;
+      if (attempt >= 15) {
+        throw new Error(
+          'La base est déjà ouverte ailleurs (un autre onglet de Life Hub ?). Ferme-le puis recharge.',
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 150 + attempt * 50));
+    }
+  }
+}
+
 let opening: Promise<DbHandle> | null = null;
 
 /** Ouvre la base une seule fois. Les appels suivants renvoient la même connexion. */
 export function openDb(): Promise<DbHandle> {
   opening ??= (async () => {
-    const sqlite = await openDatabaseAsync(DATABASE_NAME, { enableChangeListener: true });
-    await sqlite.execAsync('PRAGMA foreign_keys = ON;');
+    const sqlite = await openWithRetry();
     // Demande au navigateur de ne pas évincer les données (Safari peut sinon les purger).
     void navigator.storage?.persist?.().catch(() => false);
     return { sqlite, db: createDrizzle(sqlite) };

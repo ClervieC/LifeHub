@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from './Icon';
 import { useTheme } from './theme';
 import { CONTENT_MAX_WIDTH, useLayout } from './useLayout';
 
@@ -10,28 +11,53 @@ interface ScreenProps {
   children?: ReactNode;
   /** false pour les écrans qui gèrent leur propre liste (FlatList…). */
   scroll?: boolean;
+  /** Affiche un bouton retour avant le titre. */
+  onBack?: () => void;
+  /** Boutons à droite du titre. */
+  actions?: ReactNode;
 }
 
 /**
  * Conteneur d'écran. Sur grand écran web, le contenu est centré
  * avec une largeur max et des marges plus larges.
  */
-export function Screen({ title, children, scroll = true }: ScreenProps) {
+export function Screen({ title, children, scroll = true, onBack, actions }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { isWide } = useLayout();
 
-  const header = title ? (
+  const titleText = title ? (
     <Text
+      numberOfLines={1}
       style={[
         theme.typography.title,
-        { color: theme.colors.text, marginBottom: theme.spacing.xs },
+        styles.title,
+        { color: theme.colors.text },
         isWide && { fontSize: 32 },
       ]}
     >
       {title}
     </Text>
   ) : null;
+
+  const header =
+    title || onBack || actions ? (
+      <View style={[styles.header, { gap: theme.spacing.sm, marginBottom: theme.spacing.xs }]}>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Retour"
+            style={({ pressed }) => [styles.back, { opacity: pressed ? 0.5 : 1 }]}
+          >
+            <Icon name="arrow_back_ios_new" size={20} color={theme.colors.primary} />
+          </Pressable>
+        ) : null}
+        {titleText ?? <View style={styles.title} />}
+        {actions ? <View style={[styles.header, { gap: theme.spacing.xs }]}>{actions}</View> : null}
+      </View>
+    ) : null;
 
   const content = {
     paddingTop: insets.top + (isWide ? theme.spacing.xxl : theme.spacing.md),
@@ -68,4 +94,9 @@ export function Screen({ title, children, scroll = true }: ScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({ flex: { flex: 1 } });
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center' },
+  title: { flex: 1 },
+  back: { width: 28, height: 36, justifyContent: 'center' },
+});

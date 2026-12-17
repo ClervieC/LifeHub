@@ -91,6 +91,39 @@ export async function getRow<T extends AnyTable>(
   return (row as Row<T> | undefined) ?? null;
 }
 
+/** Remplace les étiquettes d'une entité par `names` (ajoute les nouvelles, retire les autres). */
+export async function setEntityTags(
+  db: Db,
+  entityType: EntityType,
+  entityId: string,
+  names: readonly string[],
+  now: number = Date.now(),
+): Promise<void> {
+  const wanted = new Set(names.map((n) => n.trim().toLowerCase()).filter(Boolean));
+  const links = await db
+    .select({ id: entityTag.id, name: tag.name })
+    .from(entityTag)
+    .innerJoin(tag, eq(tag.id, entityTag.tagId))
+    .where(
+      and(
+        eq(entityTag.entityType, entityType),
+        eq(entityTag.entityId, entityId),
+        isNull(entityTag.deletedAt),
+      ),
+    );
+  for (const link of links) {
+    if (!wanted.has(link.name.toLowerCase())) {
+      await db
+        .update(entityTag)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(eq(entityTag.id, link.id));
+    }
+  }
+  for (const name of names) {
+    if (name.trim()) await tagEntity(db, entityType, entityId, name, now);
+  }
+}
+
 /** Ajoute une étiquette (créée si besoin, insensible à la casse) à une entité. */
 export async function tagEntity(
   db: Db,

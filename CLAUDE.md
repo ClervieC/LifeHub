@@ -28,6 +28,9 @@ Life Hub est un **site web installable (PWA)**, hébergé sur Vercel et ajouté 
 - **Notifications** : voir la section « Notifications » ci-dessous (Web Push, 2 créneaux par jour).
 - **Stockage** : Safari peut purger les données d'un site peu utilisé ; l'appli installée sur l'écran d'accueil en est exemptée, et on demande `navigator.storage.persist()`. La sauvegarde chiffrée (étape 6) reste indispensable.
 - Icônes : `<Icon name="<Material Symbol>" />` (src/core/ui/Icon.tsx).
+- **Pas d'accès aux contacts du téléphone** (expo-contacts est natif, Safari iOS ne les expose pas) : import de fichiers vCard (.vcf), plus l'API Contact Picker là où elle existe (Chrome Android).
+- **Aucun service tiers de géocodage** : villes GeoNames (> 15 000 hab., CC BY 4.0) embarquées dans `public/data/cities-v1.txt`, générées par `scripts/build-cities.mjs`. Changer de format = nouveau nom de fichier (cache du service worker).
+- Fichiers et photos : `src/core/utils/files.ts` (sélecteur depuis un tap, photo réduite à 256 px stockée en data URL dans la base).
 - Mise en page : barre latérale au-delà de 768 px (`useLayout().isWide`), barre d'onglets en bas en dessous (avec la marge de la barre d'accueil iPhone), contenu centré avec une largeur max. Texte des champs ≥ 16 px (sinon iOS zoome).
 
 ## Notifications : Web Push, 2 créneaux par jour
@@ -55,7 +58,7 @@ Décision : **au plus 2 notifications par jour**, un rappel le **matin** (`morni
 - `npx expo export --platform web` : build de prod dans `dist/` (ce que fait Vercel).
 - `npm run typecheck`, `npm run lint`, `npm run format`.
 - `npm test` : tests Vitest (logique + SQLite réelle via `node:sqlite`, helper `src/core/db/testing.ts`).
-- `npm run db:generate` : génère une migration Drizzle après une modification de `src/core/db/schema.ts`.
+- `npm run db:generate` : génère une migration Drizzle après une modification de `src/core/db/schema.ts` ou d'un `src/modules/<nom>/schema.ts` (à déclarer dans `drizzle.config.ts`).
 
 ## Organisation
 
@@ -67,6 +70,8 @@ Décision : **au plus 2 notifications par jour**, un rappel le **matin** (`morni
 - `src/core/dates` : dates « murales » locales + fuseau, récurrence RRULE (`rrule`, 29 février, fin de mois). `src/core/reminders` : rappels par créneau et regroupement.
 - `src/core/data` : CRUD générique (`entities.ts`), corbeille 30 jours (`trash.ts`), entités liées (`related.ts`).
 - `src/core/notifications` : clé de chiffrement de l'appareil, abonnement Web Push, synchronisation des créneaux. `api/` : fonctions Vercel. `supabase/migrations/` : tables push.
+- `src/core/crypto` : clés AES-GCM non exportables dans IndexedDB (`keyStore.ts`) ; chiffrement des champs sensibles `getFieldCipher()` (format `v1:…`, clé de l'appareil en attendant la clé maître de l'étape 6).
+- `src/modules/friends` : module Amis (tables `friend_profile`, `contact_method`, `postal_address` chiffrée, `friend_like` ; écrans ; routes dans `src/app/(tabs)/friends/`). L'anniversaire crée un événement annuel + rappels J-7 et J le matin.
 - `src/app/debug.tsx` : écran de debug caché (Réglages › Outils de debug).
 - Migrations SQL générées par drizzle-kit dans `drizzle/`, importées comme chaînes via `babel-plugin-inline-import`.
 - Voir aussi [AGENTS.md](AGENTS.md) (consignes Expo génériques ; les parties natives / EAS ne s'appliquent pas ici).

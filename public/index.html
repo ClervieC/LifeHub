@@ -23,9 +23,12 @@
 
     <!-- Reset recommandé par react-native-web : https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
+      /* 100dvh = hauteur réellement affichée (100 % peut être plus haut que l'écran sur iOS).
+         On garde 100 % avant, pour les navigateurs qui ne connaissent pas dvh. */
       html,
       body {
         height: 100%;
+        height: 100dvh;
       }
       body {
         overflow: hidden;
@@ -43,9 +46,48 @@
       #root {
         display: flex;
         height: 100%;
+        height: 100dvh;
         flex: 1;
       }
+      /* iPhone en mode écran d'accueil : hauteur exacte de l'écran (voir le script ci-dessous). */
+      html.app-height,
+      html.app-height body,
+      html.app-height #root {
+        height: var(--app-height);
+      }
     </style>
+
+    <script>
+      // iPhone, appli ouverte depuis l'écran d'accueil (même correctif qu'Epify et AdventQuest) :
+      // juste après le lancement, iOS donne une hauteur de fenêtre fausse (innerHeight, donc 100dvh)
+      // tant que rien n'a défilé, ce qui laisse une bande vide sous la barre d'onglets.
+      // En mode écran d'accueil, il n'y a pas de barre du navigateur : la fenêtre fait exactement la
+      // taille de l'écran, on prend donc celle-ci. screen.width/height ne s'inversent pas en paysage
+      // sur iOS, d'où min/max. Seulement si la fenêtre occupe toute la largeur de l'écran (pas une
+      // fenêtre réduite sur iPad), sinon on garde 100dvh. Dans <head> : bon dès le premier affichage.
+      if (window.navigator.standalone) {
+        (function () {
+          var root = document.documentElement;
+          function applyAppHeight() {
+            var sw = screen.width;
+            var sh = screen.height;
+            var landscape = window.innerWidth > window.innerHeight;
+            var fullWidth = landscape ? Math.max(sw, sh) : Math.min(sw, sh);
+            var fullHeight = landscape ? Math.min(sw, sh) : Math.max(sw, sh);
+            if (Math.abs(window.innerWidth - fullWidth) <= 1) {
+              root.style.setProperty('--app-height', fullHeight + 'px');
+              root.classList.add('app-height');
+            } else {
+              root.classList.remove('app-height');
+            }
+          }
+          applyAppHeight();
+          window.addEventListener('resize', applyAppHeight);
+          window.addEventListener('orientationchange', applyAppHeight);
+          window.addEventListener('pageshow', applyAppHeight);
+        })();
+      }
+    </script>
   </head>
 
   <body>
@@ -59,8 +101,32 @@
         location.hostname !== '127.0.0.1'
       ) {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js');
+          navigator.serviceWorker.register('/sw.js').catch(function () {});
         });
+      }
+    </script>
+    <script>
+      // Deuxième moitié du correctif : iOS 26.0 ne dessine pas la bande du bas de la fenêtre tant
+      // que rien n'a défilé (bug WebKit corrigé dans Safari 26.1). Un tout petit défilement au
+      // chargement force le dessin. Ne jamais mettre html/body/#root en position: fixed : c'est ce
+      // qui déclenche ce bug (constaté dans Epify).
+      if (window.navigator.standalone) {
+        var nudgeViewport = function () {
+          try {
+            // C'est l'overflow: hidden du body qui bloque scrollTo : on le lève un instant.
+            var prevOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'auto';
+            window.scrollTo(0, 1);
+            requestAnimationFrame(function () {
+              window.scrollTo(0, 0);
+              document.body.style.overflow = prevOverflow;
+            });
+          } catch (e) {}
+        };
+        window.addEventListener('load', function () {
+          requestAnimationFrame(nudgeViewport);
+        });
+        window.addEventListener('pageshow', nudgeViewport);
       }
     </script>
   </body>
