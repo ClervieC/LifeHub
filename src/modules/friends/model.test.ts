@@ -9,6 +9,7 @@ import {
   facetValues,
   filterFriends,
   formatBirthday,
+  isBirthdayInProgress,
   parseBirthday,
   splitLines,
   splitList,
@@ -29,6 +30,16 @@ describe('parseBirthday', () => {
   });
 
   it('vide → null', () => expect(parseBirthday('  ', 2026)).toBeNull());
+
+  it('« / » final du masque de saisie ignoré', () =>
+    expect(parseBirthday('12/05/', 2026)).toEqual({ day: 12, month: 5, year: null }));
+
+  it('saisie en cours : pas d’erreur affichée', () => {
+    for (const t of ['', '1', '12/', '12/0', '12/05/1', '12/05/199']) {
+      expect(isBirthdayInProgress(t)).toBe(true);
+    }
+    for (const t of ['31/04/', '12/13', '12/05/2030']) expect(isBirthdayInProgress(t)).toBe(false);
+  });
 
   it.each(['31/04', '29/02/2001', '12/13', 'demain', '12/05/2030', '0/05'])('refuse %s', (input) =>
     expect(parseBirthday(input, 2026)).toBe('invalid'),

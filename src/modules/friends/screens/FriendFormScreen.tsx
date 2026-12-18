@@ -7,6 +7,7 @@ import { useDatabase } from '../../../core/db';
 import { scheduleSync } from '../../../core/notifications';
 import { Avatar, Button, Card, Chip, Screen, TextField, useTheme } from '../../../core/ui';
 import { pickFiles, squareThumbnail } from '../../../core/utils/files';
+import { maskDateInput } from '../../../core/utils/text';
 import { CityField } from '../components/CityField';
 import { ContactsEditor } from '../components/ContactsEditor';
 import { CONTACT_FREQUENCIES } from '../distance';
@@ -15,6 +16,7 @@ import {
   emptyFriendInput,
   facetValues,
   initials,
+  isBirthdayInProgress,
   parseBirthday,
   splitLines,
   splitList,
@@ -222,11 +224,13 @@ export function FriendFormScreen({ id }: { id?: string }) {
               <TextField
                 label="Anniversaire"
                 value={text.birthday}
-                onChangeText={(value) => setTextField({ birthday: value })}
+                onChangeText={(value) =>
+                  setTextField({ birthday: maskDateInput(value, text.birthday) })
+                }
                 placeholder="JJ/MM ou JJ/MM/AAAA"
                 inputMode="numeric"
                 error={
-                  birthday === 'invalid' && text.birthday.length >= 4
+                  birthday === 'invalid' && !isBirthdayInProgress(text.birthday)
                     ? 'Date impossible.'
                     : undefined
                 }

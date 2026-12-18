@@ -66,7 +66,8 @@ export function parseBirthday(
   input: string,
   currentYear = new Date().getFullYear(),
 ): Birthday | null | 'invalid' {
-  const text = input.trim();
+  // « 12/05/ » : séparateur ajouté par le masque de saisie, année pas encore tapée.
+  const text = input.trim().replace(/[/.\- ]+$/, '');
   if (!text) return null;
   let b: Birthday | null = null;
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
@@ -81,6 +82,11 @@ export function parseBirthday(
     b = { day: Number(fr[1]), month: Number(fr[2]), year };
   }
   return b && isValidBirthday(b, currentYear) ? b : 'invalid';
+}
+
+/** Saisie pas finie (« 1 », « 12/0 », « 12/05/19 »…) : pas encore d'erreur à afficher. */
+export function isBirthdayInProgress(input: string): boolean {
+  return /^(\d?|\d{2}\/\d?|\d{2}\/\d{2}\/(\d|\d{3}))$/.test(input.trim());
 }
 
 const MONTHS = [
