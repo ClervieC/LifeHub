@@ -3,12 +3,21 @@ import { Switch } from 'react-native';
 import { router } from 'expo-router';
 
 import { authConfigured, useAuth } from '@/core/auth';
+import { backupDateLabel, hasMasterKey, readBackupState } from '@/core/backup';
 import { countAppliedMigrations, useDatabase } from '@/core/db';
 import { NotificationsCard } from '@/core/notifications';
 import { LOCK_DELAY_OPTIONS, useLock } from '@/core/security';
 import { confirmAction } from '@/modules/friends/actions';
-import { Avatar, Card, Icon, ListItem, Screen, useTheme } from '@/core/ui';
+import { Avatar, Card, Icon, ListItem, Screen, useFocusData, useTheme } from '@/core/ui';
 import { getAppVersion } from '@/core/utils/appInfo';
+
+async function loadBackupSummary(): Promise<string> {
+  if (!(await hasMasterKey())) return 'Pas encore de phrase de passe';
+  const { lastAt, lastError } = readBackupState();
+  if (lastError) return `Dernier essai raté : ${lastError}`;
+  if (lastAt) return `Dernière sauvegarde : ${backupDateLabel(lastAt)}`;
+  return authConfigured ? 'Aucune sauvegarde pour l’instant' : 'Export par fichier (mode local)';
+}
 
 export default function SettingsScreen() {
   const theme = useTheme();
@@ -25,6 +34,7 @@ export default function SettingsScreen() {
     .map((w) => w[0]!.toUpperCase())
     .join('');
   const [migrations, setMigrations] = useState<number | null>(null);
+  const { data: backup } = useFocusData(loadBackupSummary);
 
   useEffect(() => {
     countAppliedMigrations(sqlite).then(setMigrations, () => setMigrations(null));
@@ -43,7 +53,7 @@ export default function SettingsScreen() {
     lockError ??
     (biometricAvailable === false
       ? 'Aucun Face ID / Touch ID disponible dans ce navigateur : le verrou ne peut pas être activé.'
-      : 'Face ID via une passkey, avec le code de l’appareil en secours. C’est un verrou d’accès : le chiffrement des données arrive plus tard.');
+      : 'Face ID via une passkey, avec le code de l’appareil en secours. C’est un verrou d’accès ; le chiffrement des données sensibles et des sauvegardes vient de la phrase de passe (Sauvegarde).');
 
   return (
     <Screen title="Réglages">
@@ -107,6 +117,16 @@ export default function SettingsScreen() {
               />
             ))
           : null}
+      </Card>
+
+      <Card title="Sauvegarde" accent="mint" flush>
+        <ListItem
+          title="Sauvegarde chiffrée"
+          subtitle={backup}
+          left={<Icon name="cloud_upload" size={20} color={theme.accents.mint.strong} />}
+          onPress={() => router.push('/backup')}
+          last
+        />
       </Card>
 
       <NotificationsCard />

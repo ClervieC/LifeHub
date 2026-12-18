@@ -64,3 +64,43 @@ export async function squareThumbnail(source: Blob | string, size = 256): Promis
     if (typeof source !== 'string') URL.revokeObjectURL(url);
   }
 }
+
+/** Fichier prêt à être enregistré (sauvegarde, export). */
+export function makeFile(content: BlobPart, name: string, type: string): File {
+  return new File([content], name, { type });
+}
+
+/**
+ * Feuille de partage du système (iPhone : « Enregistrer dans Fichiers ») sur les écrans
+ * tactiles qui savent partager des fichiers ; ailleurs, un téléchargement suffit.
+ * Le partage exige un tap récent : appeler shareFile directement depuis un bouton.
+ */
+export function canShareFile(file: File): boolean {
+  return (
+    window.matchMedia('(pointer: coarse)').matches &&
+    typeof navigator.canShare === 'function' &&
+    navigator.canShare({ files: [file] })
+  );
+}
+
+export async function shareFile(file: File): Promise<void> {
+  try {
+    await navigator.share({ files: [file] });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return; // annulé
+    throw error;
+  }
+}
+
+/** Téléchargement classique (ordinateur). */
+export function downloadFile(file: File): void {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

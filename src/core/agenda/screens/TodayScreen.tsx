@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '../../auth';
+import { RestoreBanner } from '../../backup/RestoreBanner';
 import { deviceTimeZone, todayIn } from '../../dates/local';
 import { useDatabase } from '../../db';
 import { eventKind, linkFor, type ModuleDefinition, type QuickAction } from '../../modules/types';
@@ -116,6 +117,8 @@ export function TodayScreen({ modules }: { modules: readonly ModuleDefinition[] 
       >
         {date.charAt(0).toUpperCase() + date.slice(1)}
       </Text>
+
+      <RestoreBanner />
 
       <View style={{ gap: theme.spacing.xs }}>
         <TextField

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
 
+import type { SqlRunner } from '../backup/snapshot';
 import type { Db } from './client';
 import { runMigrations, type MigrationBundle, type MigrationExecutor } from './migrator';
 
@@ -29,16 +30,20 @@ function loadMigrations(): MigrationBundle {
 export interface TestDatabase {
   db: Db;
   raw: DatabaseSync;
+  /** Même interface que la connexion expo-sqlite brute (sauvegarde, restauration). */
+  sqlite: SqlRunner;
 }
 
 export async function createTestDatabase(): Promise<TestDatabase> {
   const raw = new DatabaseSync(':memory:');
   raw.exec('PRAGMA foreign_keys = ON;');
 
-  const executor: MigrationExecutor = {
+  const executor: MigrationExecutor & SqlRunner = {
     execAsync: async (source) => raw.exec(source),
-    getAllAsync: async <T>(source: string) => raw.prepare(source).all() as T[],
-    runAsync: async (source, ...params) => raw.prepare(source).run(...params),
+    getAllAsync: async <T>(source: string, ...params: SQLInputValue[]) =>
+      raw.prepare(source).all(...params) as T[],
+    runAsync: async (source: string, ...params: SQLInputValue[]) =>
+      raw.prepare(source).run(...params),
     withTransactionAsync: async (task) => {
       raw.exec('BEGIN');
       try {
@@ -64,5 +69,5 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     return { rows: method === 'get' ? (rows[0] ?? []) : rows };
   });
 
-  return { db, raw };
+  return { db, raw, sqlite: executor };
 }

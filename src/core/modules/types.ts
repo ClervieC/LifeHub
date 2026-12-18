@@ -8,6 +8,7 @@
 import type { Href } from 'expo-router';
 
 import type { AgendaEvent, AgendaItem } from '../agenda/agenda';
+import type { EncryptedField } from '../backup/fields';
 import type { Db } from '../db/client';
 import type { EntityRef } from '../search/search';
 import type { IconName } from '../ui/Icon';
@@ -45,6 +46,11 @@ export interface ModuleDefinition {
   linkTo?: (ref: EntityRef) => Href | null;
   /** Actions rapides sur les lignes de l'agenda de ce module (clé : AgendaItem.key). */
   quickActions?: (db: Db, items: readonly AgendaItem[]) => Promise<Map<string, QuickAction[]>>;
+  /**
+   * Colonnes chiffrées avec getFieldCipher() : rechiffrées avec la clé maître à sa création,
+   * déchiffrées dans l'export en clair.
+   */
+  encryptedFields?: EncryptedField[];
 }
 
 /** Événements créés depuis Aujourd'hui (source_module « core »). */

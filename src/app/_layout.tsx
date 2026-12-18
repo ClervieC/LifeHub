@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, LoginScreen } from '@/core/auth';
+import { AutoBackup } from '@/core/backup';
 import { DbProvider } from '@/core/db';
 import { LockProvider } from '@/core/security';
 
@@ -24,6 +25,7 @@ export default function RootLayout() {
         {(space) => (
           <LockProvider key={space.userId}>
             <DbProvider key={space.dbName} name={space.dbName}>
+              <AutoBackup />
               <Stack screenOptions={{ headerShown: false }} />
             </DbProvider>
           </LockProvider>

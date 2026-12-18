@@ -3,6 +3,8 @@
  * Une CryptoKey non exportable peut être stockée et réutilisée, mais jamais lue en clair :
  * même un script qui lirait IndexedDB ne récupère pas la clé.
  */
+import { fromBase64, toBase64 } from './bytes';
+
 const STORE = 'keys';
 
 function openStore(dbName: string): Promise<IDBDatabase> {
@@ -43,6 +45,25 @@ export async function getOrCreateKey(dbName: string, keyId: string): Promise<Cry
   }
 }
 
+/** Valeur quelconque (clonable : CryptoKey, objets…) rangée à côté des clés. */
+export async function readValue<T>(dbName: string, id: string): Promise<T | undefined> {
+  const db = await openStore(dbName);
+  try {
+    return await run<T | undefined>(db, 'readonly', (s) => s.get(id));
+  } finally {
+    db.close();
+  }
+}
+
+export async function writeValue(dbName: string, id: string, value: unknown): Promise<void> {
+  const db = await openStore(dbName);
+  try {
+    await run(db, 'readwrite', (s) => s.put(value, id));
+  } finally {
+    db.close();
+  }
+}
+
 export async function deleteKey(dbName: string, keyId: string): Promise<void> {
   const db = await openStore(dbName);
   try {
@@ -50,12 +71,6 @@ export async function deleteKey(dbName: string, keyId: string): Promise<void> {
   } finally {
     db.close();
   }
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
 }
 
 /** Chiffre du texte : base64(iv 12 octets | chiffré + tag). */
@@ -70,7 +85,7 @@ export async function encryptText(key: CryptoKey, plain: string): Promise<string
 }
 
 export async function decryptText(key: CryptoKey, blob: string): Promise<string> {
-  const bytes = Uint8Array.from(atob(blob), (c) => c.charCodeAt(0));
+  const bytes = fromBase64(blob);
   const plain = await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv: bytes.slice(0, 12) },
     key,

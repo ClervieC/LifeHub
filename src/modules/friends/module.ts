@@ -18,6 +18,7 @@ export const friendsModule: ModuleDefinition = {
   icon: 'group',
   accent: MODULE_ACCENTS.friends,
   href: '/friends',
+  encryptedFields: [{ table: 'postal_address', column: 'address_encrypted' }],
   eventKinds: [
     { entityType: 'person', label: 'Anniversaire', icon: 'cake' },
     {
