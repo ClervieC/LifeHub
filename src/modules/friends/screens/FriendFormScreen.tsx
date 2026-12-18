@@ -9,6 +9,7 @@ import { Avatar, Button, Card, Chip, Screen, TextField, useTheme } from '../../.
 import { pickFiles, squareThumbnail } from '../../../core/utils/files';
 import { CityField } from '../components/CityField';
 import { ContactsEditor } from '../components/ContactsEditor';
+import { CONTACT_FREQUENCIES } from '../distance';
 import {
   birthdayInput,
   emptyFriendInput,
@@ -307,6 +308,26 @@ export function FriendFormScreen({ id }: { id?: string }) {
                   current={text.tags}
                   onPick={(v) => setTextField({ tags: appendToList(text.tags, v) })}
                 />
+              </View>
+              <View style={{ gap: theme.spacing.xs }}>
+                <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
+                  Donner des nouvelles
+                </Text>
+                <View style={[styles.wrap, { gap: theme.spacing.xs }]}>
+                  <Chip
+                    label="Pas de suivi"
+                    selected={input.contactEveryDays === null}
+                    onPress={() => set({ contactEveryDays: null })}
+                  />
+                  {CONTACT_FREQUENCIES.map((f) => (
+                    <Chip
+                      key={f.days}
+                      label={f.label}
+                      selected={input.contactEveryDays === f.days}
+                      onPress={() => set({ contactEveryDays: f.days })}
+                    />
+                  ))}
+                </View>
               </View>
             </View>
           </Card>

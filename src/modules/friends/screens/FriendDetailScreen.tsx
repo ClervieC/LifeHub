@@ -21,10 +21,21 @@ import {
 } from '../../../core/ui';
 import { confirmAction, copyText, openContactUrl } from '../actions';
 import { countryName } from '../cities';
+import { MovesCard } from '../components/MovesCard';
+import { NewsCard } from '../components/NewsCard';
 import { CONTACT_ACCENTS, CONTACT_ICONS, CONTACT_LABELS, contactUrl } from '../contacts';
 import { useFocusData, useNow } from '../hooks';
 import { ageOn, daysUntilBirthday, displayName, formatBirthday, initials } from '../model';
-import { addNote, deleteFriend, getFriend } from '../queries';
+import {
+  addMove,
+  addNote,
+  deleteFriend,
+  deleteInteraction,
+  deleteMove,
+  getFriend,
+  logInteraction,
+  setMoveDate,
+} from '../queries';
 import { LIKE_KINDS } from '../schema';
 import { localClock } from '../time';
 import { LIKE_LABELS } from './FriendFormScreen';
@@ -209,6 +220,14 @@ export function FriendDetailScreen({ id }: { id: string }) {
         </View>
       ) : null}
 
+      <NewsCard
+        interactions={friend.interactions}
+        everyDays={f.contactEveryDays}
+        today={today}
+        onLog={(kind) => void logInteraction(db, id, kind, today).then(reload)}
+        onDelete={(interactionId) => void deleteInteraction(db, interactionId).then(reload)}
+      />
+
       {friend.contacts.length > 0 ? (
         <Card title="Contacts" accent="coral" flush>
           {friend.contacts.map((c, i) => {
@@ -298,6 +317,22 @@ export function FriendDetailScreen({ id }: { id: string }) {
           ) : null}
         </Card>
       ) : null}
+
+      <MovesCard
+        moves={friend.moves}
+        onAdd={async (city, movedOn) => {
+          await addMove(db, id, city, movedOn);
+          reload();
+        }}
+        onDate={async (move, movedOn) => {
+          await setMoveDate(db, id, move, movedOn);
+          reload();
+        }}
+        onDelete={async (moveId) => {
+          await deleteMove(db, moveId);
+          reload();
+        }}
+      />
 
       <Card title="Notes" accent="coral">
         <View style={{ gap: theme.spacing.sm }}>

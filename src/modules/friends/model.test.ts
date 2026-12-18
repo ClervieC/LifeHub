@@ -102,8 +102,12 @@ const friend = (over: Partial<FriendSummary>): FriendSummary => ({
   city: null,
   country: null,
   timezone: null,
+  latitude: null,
+  longitude: null,
   groups: [],
   tags: [],
+  contactEveryDays: null,
+  lastContact: null,
   ...over,
 });
 

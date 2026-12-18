@@ -33,6 +33,7 @@ Life Hub est un **site web installable (PWA)**, hébergé sur Vercel et ajouté 
 - Thème « Carnet » (couleurs du logo, `src/core/ui/theme/tokens.ts`) : `theme.accents` (coral, peach, yellow, mint, lavender…), une couleur par module (`MODULE_ACCENTS`), titres en Fraunces (`@expo-google-fonts/fraunces`). Les composants Card, Chip, EmptyState, Avatar acceptent un `accent`.
 - **Pas d'accès aux contacts du téléphone** (expo-contacts est natif, Safari iOS ne les expose pas) : import de fichiers vCard (.vcf), plus l'API Contact Picker là où elle existe (Chrome Android).
 - **Aucun service tiers de géocodage** : villes GeoNames (> 15 000 hab., CC BY 4.0) embarquées dans `public/data/cities-v1.txt`, générées par `scripts/build-cities.mjs`. Changer de format = nouveau nom de fichier (cache du service worker).
+- **Aucun service de tuiles de carte** : fond du monde Natural Earth 1:110m (domaine public) pré-projeté en Equal Earth dans `public/data/world-v1.json` par `node scripts/build-world.mjs` (réutilise `src/modules/friends/geo.ts`, la même projection que les pins). Carte en SVG (`react-native-svg`), pins en `View` par-dessus.
 - Fichiers et photos : `src/core/utils/files.ts` (sélecteur depuis un tap, photo réduite à 256 px stockée en data URL dans la base).
 - Mise en page : barre latérale au-delà de 768 px (`useLayout().isWide`), barre d'onglets en bas en dessous (avec la marge de la barre d'accueil iPhone), contenu centré avec une largeur max. Texte des champs ≥ 16 px (sinon iOS zoome).
 
@@ -75,7 +76,7 @@ Décision : **au plus 2 notifications par jour**, un rappel le **matin** (`morni
 - `src/core/data` : CRUD générique (`entities.ts`), corbeille 30 jours (`trash.ts`), entités liées (`related.ts`).
 - `src/core/notifications` : clé de chiffrement de l'appareil, abonnement Web Push, synchronisation des créneaux. `api/` : fonctions Vercel. `supabase/migrations/` : tables push.
 - `src/core/crypto` : clés AES-GCM non exportables dans IndexedDB (`keyStore.ts`) ; chiffrement des champs sensibles `getFieldCipher()` (format `v1:…`, clé de l'appareil en attendant la clé maître de l'étape 6).
-- `src/modules/friends` : module Amis (tables `friend_profile`, `contact_method`, `postal_address` chiffrée, `friend_like` ; écrans ; routes dans `src/app/(tabs)/friends/`). L'anniversaire crée un événement annuel + rappels J-7 et J le matin.
+- `src/modules/friends` : module Amis (tables `friend_profile` (+ `contact_every_days`), `contact_method`, `postal_address` chiffrée, `friend_like`, `friend_move` (frise des déménagements), `friend_interaction` (dernières nouvelles) ; écrans ; routes dans `src/app/(tabs)/friends/`). L'anniversaire crée un événement annuel + rappels J-7 et J le matin. Vie à distance : carte (`geo.ts`, `components/FriendsMap.tsx`), Heures du monde, « Ça fait longtemps » (rappel hebdo = event `FREQ=WEEKLY` + reminder le dimanche après-midi, texte neutre), « Qui est près de… », stats par pays (`distance.ts`).
 - `src/app/debug.tsx` : écran de debug caché (Réglages › Outils de debug).
 - Migrations SQL générées par drizzle-kit dans `drizzle/`, importées comme chaînes via `babel-plugin-inline-import`.
 - Voir aussi [AGENTS.md](AGENTS.md) (consignes Expo génériques ; les parties natives / EAS ne s'appliquent pas ici).

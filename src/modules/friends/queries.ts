@@ -2,16 +2,23 @@
  * Accès aux données du module Amis. Un ami = une `person` (relation « friend »)
  * + son friend_profile, ses moyens de contact, son adresse chiffrée et ses goûts.
  */
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, max } from 'drizzle-orm';
 
 import type { FieldCipher } from '../../core/crypto/fieldCipher';
 import { getRow, insertRow, newId, setEntityTags, updateRow } from '../../core/data/entities';
 import { relatedEntities, type RelatedEntities } from '../../core/data/related';
 import { softDelete } from '../../core/data/trash';
-import { deviceTimeZone } from '../../core/dates/local';
+import {
+  addDays,
+  deviceTimeZone,
+  parseLocal,
+  todayIn,
+  type LocalDate,
+} from '../../core/dates/local';
 import type { Db } from '../../core/db/client';
 import { entityTag, event, note, person, place, reminder, tag } from '../../core/db/schema';
 import type { Place } from '../../core/db/schema';
+import { sortMoves } from './distance';
 import {
   birthdayStart,
   birthdayTitle,
@@ -23,12 +30,16 @@ import {
 } from './model';
 import {
   contactMethod,
+  friendInteraction,
   friendLike,
+  friendMove,
   friendProfile,
   LIKE_KINDS,
   postalAddress,
   type ContactMethod,
+  type FriendInteraction,
   type FriendProfile,
+  type InteractionKind,
 } from './schema';
 
 /** Rappels d'anniversaire : J-7 (pour envoyer une carte) et le jour J, le matin. */
@@ -181,12 +192,16 @@ export async function saveFriend(
     groups: input.groups,
     languages: input.languages,
     birthdayEventId,
+    contactEveryDays: input.contactEveryDays,
     updatedAt: now,
   };
   if (profile) {
     await db.update(friendProfile).set(profileValues).where(eq(friendProfile.personId, personId));
   } else {
     await db.insert(friendProfile).values({ personId, createdAt: now, ...profileValues });
+  }
+  if (cityPlace && cityPlace.id !== (profile?.placeId ?? null)) {
+    await recordMove(db, personId, profile?.placeId ?? null, cityPlace.id, now);
   }
 
   // Contacts et goûts : on remplace la liste (petites listes, édition en un bloc).
@@ -284,7 +299,7 @@ async function tagsByPerson(db: Db, ids: string[]): Promise<Map<string, string[]
   return map;
 }
 
-/** Tous les amis (hors corbeille), pour la liste. */
+/** Tous les amis (hors corbeille), pour la liste, la carte et « Ça fait longtemps ». */
 export async function listFriends(db: Db): Promise<FriendSummary[]> {
   const rows = await db
     .select({ person, profile: friendProfile, place })
@@ -292,10 +307,17 @@ export async function listFriends(db: Db): Promise<FriendSummary[]> {
     .leftJoin(friendProfile, eq(friendProfile.personId, person.id))
     .leftJoin(place, eq(place.id, friendProfile.placeId))
     .where(and(eq(person.relation, 'friend'), isNull(person.deletedAt)));
-  const tags = await tagsByPerson(
-    db,
-    rows.map((r) => r.person.id),
-  );
+  const [tags, lastContacts] = await Promise.all([
+    tagsByPerson(
+      db,
+      rows.map((r) => r.person.id),
+    ),
+    db
+      .select({ personId: friendInteraction.personId, last: max(friendInteraction.onDate) })
+      .from(friendInteraction)
+      .groupBy(friendInteraction.personId),
+  ]);
+  const lastByPerson = new Map(lastContacts.map((r) => [r.personId, r.last]));
   return rows.map(({ person: p, profile, place: city }) => ({
     id: p.id,
     firstName: p.firstName,
@@ -306,8 +328,12 @@ export async function listFriends(db: Db): Promise<FriendSummary[]> {
     city: city?.name ?? null,
     country: city?.country ?? null,
     timezone: city?.timezone ?? null,
+    latitude: city?.latitude ?? null,
+    longitude: city?.longitude ?? null,
     groups: profile?.groups ?? [],
     tags: (tags.get(p.id) ?? []).sort((a, b) => a.localeCompare(b)),
+    contactEveryDays: profile?.contactEveryDays ?? null,
+    lastContact: lastByPerson.get(p.id) ?? null,
   }));
 }
 
@@ -319,6 +345,10 @@ export interface FriendDetail {
   /** L'adresse n'a pas pu être déchiffrée (clé perdue). */
   addressUnreadable: boolean;
   related: RelatedEntities;
+  /** Frise des déménagements, du plus ancien à la ville actuelle. */
+  moves: MoveEntry[];
+  /** Dernières nouvelles, les plus récentes d'abord. */
+  interactions: FriendInteraction[];
   createdAt: number;
 }
 
@@ -351,6 +381,10 @@ export async function getFriend(
     db.select().from(postalAddress).where(eq(postalAddress.personId, id)),
     tagsByPerson(db, [id]),
     relatedEntities(db, 'person', id),
+  ]);
+  const [moves, interactions] = await Promise.all([
+    listMoves(db, id, profile?.placeId ?? null),
+    listInteractions(db, id),
   ]);
 
   let addressText = '';
@@ -391,6 +425,7 @@ export async function getFriend(
       gift: likes.filter((l) => l.kind === 'gift').map((l) => l.text),
     },
     tags: (tags.get(id) ?? []).sort((a, b) => a.localeCompare(b)),
+    contactEveryDays: profile?.contactEveryDays ?? null,
   };
 
   return {
@@ -400,6 +435,8 @@ export async function getFriend(
     contacts,
     addressUnreadable,
     related,
+    moves,
+    interactions,
     createdAt: p.createdAt,
   };
 }
@@ -414,4 +451,245 @@ export async function findByName(db: Db, firstName: string, lastName: string): P
   return rows
     .filter((r) => key(r.firstName, r.lastName) === key(firstName, lastName))
     .map((r) => r.id);
+}
+
+// ---------------------------------------------------------------------------
+// Déménagements
+
+export interface MoveEntry {
+  /** null : ligne implicite (ville actuelle d'une fiche créée avant l'historique). */
+  id: string | null;
+  placeId: string;
+  city: string;
+  country: string | null;
+  movedOn: string | null;
+  createdAt: number;
+  /** Ville actuelle (dernière arrivée dans la ville de la fiche). */
+  current: boolean;
+}
+
+/** Mois en cours (« YYYY-MM ») dans le fuseau de l'appareil. */
+function currentMonth(now: number): string {
+  return todayIn(deviceTimeZone(), new Date(now)).slice(0, 7);
+}
+
+/**
+ * Changement de ville : on garde la trace de l'ancienne (date inconnue si elle n'y était pas)
+ * et on note l'arrivée dans la nouvelle ce mois-ci. Pour une première ville, date inconnue.
+ */
+async function recordMove(
+  db: Db,
+  personId: string,
+  fromPlaceId: string | null,
+  toPlaceId: string,
+  now: number,
+) {
+  const existing = sortMoves(
+    await db.select().from(friendMove).where(eq(friendMove.personId, personId)),
+  );
+  const rows: { placeId: string; movedOn: string | null }[] = [];
+  if (fromPlaceId && !existing.some((m) => m.placeId === fromPlaceId)) {
+    rows.push({ placeId: fromPlaceId, movedOn: null });
+  }
+  if (existing.at(-1)?.placeId !== toPlaceId) {
+    rows.push({ placeId: toPlaceId, movedOn: fromPlaceId ? currentMonth(now) : null });
+  }
+  if (rows.length > 0) {
+    await db
+      .insert(friendMove)
+      .values(rows.map((r) => ({ id: newId(), personId, ...r, createdAt: now, updatedAt: now })));
+  }
+}
+
+export async function listMoves(
+  db: Db,
+  personId: string,
+  currentPlaceId: string | null,
+): Promise<MoveEntry[]> {
+  const rows = await db
+    .select({ move: friendMove, place })
+    .from(friendMove)
+    .innerJoin(place, eq(place.id, friendMove.placeId))
+    .where(eq(friendMove.personId, personId));
+  const entries: MoveEntry[] = sortMoves(
+    rows.map(({ move, place: p }) => ({
+      id: move.id,
+      placeId: move.placeId,
+      city: p.name,
+      country: p.country,
+      movedOn: move.movedOn,
+      createdAt: move.createdAt,
+      current: false,
+    })),
+  );
+  if (currentPlaceId) {
+    const lastIndex = entries.findLastIndex((e) => e.placeId === currentPlaceId);
+    if (lastIndex >= 0) {
+      entries[lastIndex]!.current = true;
+    } else {
+      const [p] = await db.select().from(place).where(eq(place.id, currentPlaceId));
+      if (p) {
+        entries.push({
+          id: null,
+          placeId: p.id,
+          city: p.name,
+          country: p.country,
+          movedOn: null,
+          createdAt: 0,
+          current: true,
+        });
+      }
+    }
+  }
+  return entries;
+}
+
+/** Ajoute une ville passée à la frise (ne change pas la ville actuelle). */
+export async function addMove(
+  db: Db,
+  personId: string,
+  city: CityRef,
+  movedOn: string | null,
+  now = Date.now(),
+) {
+  const p = await findOrCreatePlace(db, city, now);
+  await db
+    .insert(friendMove)
+    .values({ id: newId(), personId, placeId: p.id, movedOn, createdAt: now, updatedAt: now });
+}
+
+/** Date une étape de la frise (la ligne implicite de la ville actuelle est alors créée). */
+export async function setMoveDate(
+  db: Db,
+  personId: string,
+  move: { id: string | null; placeId: string },
+  movedOn: string | null,
+  now = Date.now(),
+) {
+  if (move.id) {
+    await db.update(friendMove).set({ movedOn, updatedAt: now }).where(eq(friendMove.id, move.id));
+  } else {
+    await db.insert(friendMove).values({
+      id: newId(),
+      personId,
+      placeId: move.placeId,
+      movedOn,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+}
+
+export async function deleteMove(db: Db, id: string) {
+  await db.delete(friendMove).where(eq(friendMove.id, id));
+}
+
+// ---------------------------------------------------------------------------
+// Dernières nouvelles
+
+export async function logInteraction(
+  db: Db,
+  personId: string,
+  kind: InteractionKind,
+  onDate: LocalDate = todayIn(deviceTimeZone()),
+  now = Date.now(),
+) {
+  parseLocal(onDate); // lève une erreur si la date est mal formée
+  await db
+    .insert(friendInteraction)
+    .values({ id: newId(), personId, kind, onDate, createdAt: now, updatedAt: now });
+}
+
+export function listInteractions(db: Db, personId: string, limit = 10) {
+  return db
+    .select()
+    .from(friendInteraction)
+    .where(eq(friendInteraction.personId, personId))
+    .orderBy(desc(friendInteraction.onDate), desc(friendInteraction.createdAt))
+    .limit(limit);
+}
+
+export async function deleteInteraction(db: Db, id: string) {
+  await db.delete(friendInteraction).where(eq(friendInteraction.id, id));
+}
+
+// ---------------------------------------------------------------------------
+// Rappel hebdomadaire « Ça fait longtemps »
+
+/** Repère de l'événement hebdo (un seul par compte, sans entité liée). */
+export const CATCH_UP_ENTITY = 'friends_catch_up';
+/** Texte neutre : aucun nom ne quitte l'appareil, même chiffré. */
+export const CATCH_UP_TITLE = 'Donner des nouvelles à des amis';
+
+async function catchUpEvent(db: Db) {
+  const [row] = await db
+    .select()
+    .from(event)
+    .where(
+      and(
+        eq(event.sourceModule, 'friends'),
+        eq(event.entityType, CATCH_UP_ENTITY),
+        isNull(event.deletedAt),
+      ),
+    );
+  return row ?? null;
+}
+
+export async function isCatchUpReminderOn(db: Db): Promise<boolean> {
+  const ev = await catchUpEvent(db);
+  if (!ev) return false;
+  const [active] = await db
+    .select({ id: reminder.id })
+    .from(reminder)
+    .where(and(eq(reminder.eventId, ev.id), eq(reminder.active, true), isNull(reminder.deletedAt)));
+  return !!active;
+}
+
+/** Dimanche suivant (ou aujourd'hui si dimanche). */
+export function nextSunday(today: LocalDate): LocalDate {
+  const w = parseLocal(today);
+  const weekday = new Date(Date.UTC(w.year, w.month - 1, w.day)).getUTCDay();
+  return addDays(today, (7 - weekday) % 7);
+}
+
+/**
+ * Active / désactive le rappel du dimanche en fin d'après-midi.
+ * Modèle commun : un event hebdomadaire + un reminder (désactivé plutôt que supprimé).
+ */
+export async function setCatchUpReminder(
+  db: Db,
+  enabled: boolean,
+  now = Date.now(),
+  timezone = deviceTimeZone(),
+) {
+  let ev = await catchUpEvent(db);
+  if (!ev) {
+    if (!enabled) return;
+    ev = await insertRow(
+      db,
+      event,
+      {
+        title: CATCH_UP_TITLE,
+        startAt: nextSunday(todayIn(timezone, new Date(now))),
+        allDay: true,
+        timezone,
+        rrule: 'FREQ=WEEKLY',
+        sourceModule: 'friends',
+        entityType: CATCH_UP_ENTITY,
+        entityId: null,
+      },
+      now,
+    );
+  }
+  const reminders = await db
+    .select()
+    .from(reminder)
+    .where(and(eq(reminder.eventId, ev.id), isNull(reminder.deletedAt)));
+  if (reminders.length === 0) {
+    if (enabled) {
+      await insertRow(db, reminder, { eventId: ev.id, offsetDays: 0, slot: 'afternoon' }, now);
+    }
+    return;
+  }
+  for (const r of reminders) await updateRow(db, reminder, r.id, { active: enabled }, now);
 }

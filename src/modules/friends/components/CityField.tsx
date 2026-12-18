@@ -15,6 +15,7 @@ import type { CityRef } from '../model';
 interface CityFieldProps {
   value: CityRef | null;
   onChange: (city: CityRef | null) => void;
+  label?: string;
 }
 
 export function cityLabel(city: { name: string; country: string; region?: string | null }): string {
@@ -24,7 +25,7 @@ export function cityLabel(city: { name: string; country: string; region?: string
 }
 
 /** Ville actuelle : autocomplétion locale qui remplit lat/lng/fuseau. */
-export function CityField({ value, onChange }: CityFieldProps) {
+export function CityField({ value, onChange, label = 'Ville actuelle' }: CityFieldProps) {
   const theme = useTheme();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState<CityIndex | null>(null);
@@ -47,9 +48,7 @@ export function CityField({ value, onChange }: CityFieldProps) {
   if (value) {
     return (
       <View style={{ gap: theme.spacing.xs }}>
-        <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
-          Ville actuelle
-        </Text>
+        <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>{label}</Text>
         <View
           style={[
             styles.selected,
@@ -94,7 +93,7 @@ export function CityField({ value, onChange }: CityFieldProps) {
   return (
     <View style={{ gap: theme.spacing.xs }}>
       <TextField
-        label="Ville actuelle"
+        label={label}
         value={query}
         onChangeText={setQuery}
         placeholder={index ? 'Lyon, Bucarest, Montréal…' : 'Chargement des villes…'}

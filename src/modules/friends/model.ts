@@ -180,6 +180,8 @@ export interface FriendInput {
   address: string;
   likes: Record<LikeKind, string[]>;
   tags: string[];
+  /** « Donner des nouvelles tous les N jours » (null = pas suivi). */
+  contactEveryDays: number | null;
 }
 
 export function emptyFriendInput(): FriendInput {
@@ -198,6 +200,7 @@ export function emptyFriendInput(): FriendInput {
     address: '',
     likes: { like: [], dislike: [], allergy: [], gift: [] },
     tags: [],
+    contactEveryDays: null,
   };
 }
 
@@ -212,8 +215,13 @@ export interface FriendSummary {
   city: string | null;
   country: string | null;
   timezone: string | null;
+  latitude: number | null;
+  longitude: number | null;
   groups: string[];
   tags: string[];
+  contactEveryDays: number | null;
+  /** Date (« YYYY-MM-DD ») des dernières nouvelles notées, ou null. */
+  lastContact: string | null;
 }
 
 export function displayName(f: { firstName: string; lastName: string | null }): string {

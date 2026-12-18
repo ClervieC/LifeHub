@@ -8,7 +8,15 @@ import { createTestDatabase, type TestDatabase } from '../../core/db/testing';
 import { loadReminderInputs } from '../../core/reminders/queries';
 import { remindersBetween } from '../../core/reminders/schedule';
 import { emptyFriendInput, type FriendInput } from './model';
-import { addNote, deleteFriend, findByName, getFriend, listFriends, saveFriend } from './queries';
+import {
+  addNote,
+  deleteFriend,
+  findByName,
+  getFriend,
+  listFriends,
+  logInteraction,
+  saveFriend,
+} from './queries';
 
 const LYON = {
   name: 'Lyon',
@@ -183,6 +191,7 @@ describe('module Amis : données', () => {
   it('corbeille : suppression, restauration, puis purge définitive en cascade', async () => {
     const id = await saveFriend(db, cipher, zoe());
     await addNote(db, id, 'Aime les surprises');
+    await logInteraction(db, id, 'call', '2026-12-01');
     await deleteFriend(db, id, 1_000);
     expect(await listFriends(db)).toEqual([]);
     expect(await getFriend(db, cipher, id)).toBeNull();
@@ -201,6 +210,8 @@ describe('module Amis : données', () => {
       'contact_method',
       'postal_address',
       'friend_like',
+      'friend_move',
+      'friend_interaction',
       'event',
       'reminder',
       'note',

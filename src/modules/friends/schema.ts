@@ -30,6 +30,8 @@ export const friendProfile = sqliteTable('friend_profile', {
   languages: text('languages', { mode: 'json' }).$type<string[]>().notNull().default([]),
   /** Événement annuel d'anniversaire géré automatiquement. */
   birthdayEventId: text('birthday_event_id').references(() => event.id, { onDelete: 'set null' }),
+  /** « Donner des nouvelles tous les N jours » (null = pas suivi dans « Ça fait longtemps »). */
+  contactEveryDays: integer('contact_every_days'),
   ...timestamps,
 });
 
@@ -86,6 +88,43 @@ export const friendLike = sqliteTable(
   (t) => [index('friend_like_person_idx').on(t.personId)],
 );
 
+/**
+ * Historique des déménagements : une ligne = arrivée dans une ville.
+ * `moved_on` : « YYYY » ou « YYYY-MM », null = date inconnue (la plus ancienne).
+ * La ville actuelle reste friend_profile.place_id ; l'historique la complète.
+ */
+export const friendMove = sqliteTable(
+  'friend_move',
+  {
+    id: text('id').primaryKey(),
+    personId: personId(),
+    placeId: text('place_id')
+      .notNull()
+      .references(() => place.id, { onDelete: 'cascade' }),
+    movedOn: text('moved_on'),
+    ...timestamps,
+  },
+  (t) => [index('friend_move_person_idx').on(t.personId)],
+);
+
+export const INTERACTION_KINDS = ['call', 'message', 'meet'] as const;
+export type InteractionKind = (typeof INTERACTION_KINDS)[number];
+
+/** Dernières nouvelles : un appel, un message, une rencontre (date locale « YYYY-MM-DD »). */
+export const friendInteraction = sqliteTable(
+  'friend_interaction',
+  {
+    id: text('id').primaryKey(),
+    personId: personId(),
+    onDate: text('on_date').notNull(),
+    kind: text('kind', { enum: INTERACTION_KINDS }).notNull(),
+    ...timestamps,
+  },
+  (t) => [index('friend_interaction_person_idx').on(t.personId, t.onDate)],
+);
+
 export type FriendProfile = typeof friendProfile.$inferSelect;
 export type ContactMethod = typeof contactMethod.$inferSelect;
 export type FriendLike = typeof friendLike.$inferSelect;
+export type FriendMove = typeof friendMove.$inferSelect;
+export type FriendInteraction = typeof friendInteraction.$inferSelect;

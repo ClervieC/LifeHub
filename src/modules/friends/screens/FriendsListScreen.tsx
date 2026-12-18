@@ -16,6 +16,7 @@ import {
   useTheme,
 } from '../../../core/ui';
 import { countryName } from '../cities';
+import { catchUp } from '../distance';
 import { useFocusData, useNow } from '../hooks';
 import {
   daysUntilBirthday,
@@ -61,6 +62,8 @@ export function FriendsListScreen() {
     () => filterFriends(friends ?? [], filters, countryName),
     [friends, filters],
   );
+
+  const lateCount = useMemo(() => catchUp(friends ?? [], today).late.length, [friends, today]);
 
   const toggle = (facet: Facet, value: string) =>
     setFilters((f) => ({ ...f, [facet]: f[facet] === value ? null : value }));
@@ -112,6 +115,26 @@ export function FriendsListScreen() {
 
   return (
     <Screen title="Amis" actions={actions}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: theme.spacing.xs }}
+      >
+        <Chip label="Carte" icon="map" accent="coral" onPress={() => router.push('/friends/map')} />
+        <Chip
+          label="Heures du monde"
+          icon="schedule"
+          accent="coral"
+          onPress={() => router.push('/friends/clocks')}
+        />
+        <Chip
+          label={lateCount > 0 ? `Ça fait longtemps (${lateCount})` : 'Ça fait longtemps'}
+          icon="hourglass_bottom"
+          accent="coral"
+          onPress={() => router.push('/friends/catch-up')}
+        />
+      </ScrollView>
+
       <View style={{ gap: theme.spacing.sm }}>
         <SearchBar
           value={filters.query}
