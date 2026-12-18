@@ -5,6 +5,7 @@ export { Chip } from './Chip';
 export { EmptyState } from './EmptyState';
 export { Icon, type IconName } from './Icon';
 export { CONTENT_MAX_WIDTH, useLayout, WIDE_BREAKPOINT } from './useLayout';
+export { useFocusData, useNow } from './hooks';
 export { ListItem } from './ListItem';
 export { Logo } from './Logo';
 export { Screen } from './Screen';

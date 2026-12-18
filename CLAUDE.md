@@ -73,6 +73,8 @@ Décision : **au plus 2 notifications par jour**, un rappel le **matin** (`morni
 - `src/core/security` : verrou WebAuthn (`webauthn.ts`, `LockProvider`, `useLock`).
 - `src/core/db/schema.ts` : modèle commun (person, place, event, reminder, document, tag, entity_tag, note), suppression douce `deleted_at`.
 - `src/core/dates` : dates « murales » locales + fuseau, récurrence RRULE (`rrule`, 29 février, fin de mois). `src/core/reminders` : rappels par créneau et regroupement.
+- `src/core/agenda` : agenda unifié (occurrences de tous les modules + rappels en avance, sections Aujourd'hui / semaine / mois, grille mensuelle), écrans Aujourd'hui, Calendrier et fiche événement (`/event/[id]`). `src/core/quickAdd` : ajout rapide en une ligne (analyse locale). `src/core/search` : recherche globale sur le modèle commun, groupée par type.
+- `src/core/modules/types.ts` : registre des modules (nom, icône, couleur, types d'événements, `linkTo`, `quickActions`). La liste est dans `src/modules/registry.ts` ; les routes la passent aux écrans du cœur (le cœur n'importe jamais un module). Nouveau module = l'ajouter au registre.
 - `src/core/data` : CRUD générique (`entities.ts`), corbeille 30 jours (`trash.ts`), entités liées (`related.ts`).
 - `src/core/notifications` : clé de chiffrement de l'appareil, abonnement Web Push, synchronisation des créneaux. `api/` : fonctions Vercel. `supabase/migrations/` : tables push.
 - `src/core/crypto` : clés AES-GCM non exportables dans IndexedDB (`keyStore.ts`) ; chiffrement des champs sensibles `getFieldCipher()` (format `v1:…`, clé de l'appareil en attendant la clé maître de l'étape 6).

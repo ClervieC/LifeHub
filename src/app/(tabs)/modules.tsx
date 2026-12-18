@@ -1,34 +1,8 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Icon, Screen, useTheme, type IconName } from '@/core/ui';
-import { MODULE_ACCENTS, type AccentName } from '@/core/ui/theme';
-
-interface ModuleTile {
-  name: string;
-  description: string;
-  icon: IconName;
-  accent: AccentName;
-  href?: Href;
-}
-
-const MODULES: ModuleTile[] = [
-  {
-    name: 'Amis',
-    description: 'Fiches, anniversaires, contacts',
-    icon: 'group',
-    accent: MODULE_ACCENTS.friends,
-    href: '/friends',
-  },
-  {
-    name: 'Famille',
-    description: 'Bientôt',
-    icon: 'family_restroom',
-    accent: MODULE_ACCENTS.family,
-  },
-  { name: 'Animaux', description: 'Bientôt', icon: 'pets', accent: MODULE_ACCENTS.pets },
-  { name: 'Logement', description: 'Bientôt', icon: 'home', accent: MODULE_ACCENTS.home },
-];
+import { Icon, Screen, useTheme } from '@/core/ui';
+import { MODULES } from '@/modules/registry';
 
 export default function ModulesScreen() {
   const theme = useTheme();
@@ -40,7 +14,7 @@ export default function ModulesScreen() {
           const href = m.href;
           return (
             <Pressable
-              key={m.name}
+              key={m.id}
               onPress={href ? () => router.push(href) : undefined}
               disabled={!href}
               accessibilityRole="button"

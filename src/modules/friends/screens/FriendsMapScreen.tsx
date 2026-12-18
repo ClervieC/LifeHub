@@ -1,9 +1,11 @@
-import { router } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { deviceTimeZone } from '../../../core/dates/local';
+import { getRow } from '../../../core/data/entities';
 import { useDatabase } from '../../../core/db';
+import { place as placeTable } from '../../../core/db/schema';
 import {
   Avatar,
   Card,
@@ -76,6 +78,40 @@ export function FriendsMapScreen() {
       }),
     });
   };
+
+  // Ouvert depuis la recherche globale (lieu) : « Qui est près de » ce lieu.
+  const { place: placeParam } = useLocalSearchParams<{ place?: string }>();
+  useEffect(() => {
+    if (!placeParam) return;
+    let active = true;
+    void getRow(db, placeTable, placeParam).then((p) => {
+      if (!active || !p || p.latitude === null || p.longitude === null) return;
+      const city: CityRef = {
+        name: p.name,
+        country: p.country ?? '',
+        latitude: p.latitude,
+        longitude: p.longitude,
+        timezone: p.timezone,
+      };
+      setNear(city);
+      focusSeq.current += 1;
+      setFocus({
+        key: `place:${p.id}:${focusSeq.current}`,
+        maxZoom: MAX_ZOOM,
+        points: [0, 90, 180, 270].map((b) => {
+          const d = destination(
+            { latitude: p.latitude!, longitude: p.longitude! },
+            b,
+            DEFAULT_RADIUS_KM,
+          );
+          return project(d.latitude, d.longitude);
+        }),
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [db, placeParam]);
 
   const showCountry = (country: string) => {
     const inCountry = list.filter((f) => f.country === country);

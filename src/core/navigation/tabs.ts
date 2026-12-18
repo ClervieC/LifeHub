@@ -5,7 +5,7 @@ import { MODULE_ACCENTS, type AccentName } from '../ui/theme/tokens';
 
 export interface TabDefinition {
   /** Nom de la route dans src/app/(tabs). */
-  name: 'index' | 'friends' | 'modules' | 'settings';
+  name: 'index' | 'calendar' | 'friends' | 'modules' | 'settings';
   href: Href;
   label: string;
   icon: IconName;
@@ -16,6 +16,13 @@ export interface TabDefinition {
 /** Onglets principaux, partagés par la navigation native et la navigation web. */
 export const TABS: readonly TabDefinition[] = [
   { name: 'index', href: '/', label: 'Aujourd’hui', icon: 'today', accent: MODULE_ACCENTS.today },
+  {
+    name: 'calendar',
+    href: '/calendar',
+    label: 'Calendrier',
+    icon: 'calendar_month',
+    accent: MODULE_ACCENTS.calendar,
+  },
   {
     name: 'friends',
     href: '/friends',

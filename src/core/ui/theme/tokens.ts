@@ -96,6 +96,7 @@ const accents: Record<ColorScheme, Record<AccentName, Accent>> = {
 /** Couleur de chaque module (onglets, icônes, en-têtes). */
 export const MODULE_ACCENTS = {
   today: 'yellow',
+  calendar: 'yellow',
   friends: 'coral',
   family: 'lavender',
   pets: 'mint',
